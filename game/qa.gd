@@ -124,6 +124,10 @@ func t_heroes() -> void:
 		await get_tree().process_frame
 	await shot("fall_b")
 func fight(m: String, mode: String, n := 0, extra := {}) -> Battle:
+	if G.b and is_instance_valid(G.b):
+		G.b.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
 	var b := Battle.new()
 	add_child(b)
 	b.hud = Hud.new()
@@ -333,3 +337,355 @@ func t_njoin() -> void:
 		if b.me.dead: d = 1
 		if d: break
 	check(d == 1, "the host decides about life")
+func _arena(map: String, mode: String, n: int) -> Battle:
+	var b := await fight(map, mode, n, {})
+	b.hud.hide_ = false
+	return b
+func t_powers() -> void:
+	var b := await _arena("lava", "showdown", 4)
+	b.rules.goal_ = 999
+	var l: Array = []
+	for h: String in Data.HEROES: for a: String in Data.HEROES[h].ab + [Data.HEROES[h].ult]: l.append([h, a])
+	for c: String in Data.CLASSES: for a: String in Data.CLASSES[c].ab: l.append([c, a])
+	var m := b.me
+	var done := {}
+	var bad := []
+	var A0 := b.map.on(0, 6, 0.1)
+	for q: Array in l:
+		if done.has(q[1]): continue
+		done[q[1]] = true
+		for x in b.men: if x != m: x.wait_t = 999
+		if not m.dead: m.die(null, Vector3.ZERO, false, "fall")
+		m.spawn(q[0], A0, 0.0)
+		var foe: Soldier = b.men.filter(func(x: Soldier) -> bool: return x.side != m.side)[0]
+		if not foe.dead: foe.die(null, Vector3.ZERO, false, "fall")
+		foe.spawn("assault", A0 + Vector3(0, 0, -6), PI)
+		foe.st.clear()
+		foe.brain = null
+		b.pilot.auto = {"btn": 0, "yaw": 0.0}
+		await wait(0.12)
+		var h0 := foe.hp
+		var st0 := str(m.st, m.hp, m.extra, b.gads.size(), b.bombs.size())
+		var g0 := b.gads.size() + b.bombs.size() + b.jobs.size()
+		Powers.use(m, q[1])
+		await wait(0.55)
+		var did: bool = foe.hp != h0 or foe.st.size() > 0 or b.gads.size() + b.bombs.size() + b.jobs.size() != g0 or str(m.st, m.hp, m.extra, b.gads.size(), b.bombs.size()) != st0 or m.global_position.distance_to(A0) > 1.5
+		if not did: bad.append(q[1])
+		if q[1] in ["u_blades", "u_quake", "zap", "u_storm", "dome", "stasis", "u_barrage", "flame"]: await shot("pow_" + q[1])
+	print("INFO abilities ", done.size(), " quiet ", bad)
+	check(done.size() >= 36, "abilities used")
+	check(bad.is_empty(), "every ability does something")
+func t_drive() -> void:
+	var b := await _arena("frost", "supremacy", 8)
+	var m := b.me
+	for k: String in ["tank", "strider", "colossus", "speeder", "carrier", "fighter", "interceptor", "bomber"]:
+		if not m.dead: m.die(null, Vector3.ZERO, false, "fall")
+		m.wait_t = 0
+		m.bp = 9999
+		b.pilot.auto = {}
+		var e := b.rules.deploy(m, k, 0)
+		check(e == "" and m.veh != null and m.veh.kind == k, "enter %s %s" % [k, e])
+		if m.veh == null: continue
+		var v := m.veh
+		v.hp = 99999
+		var p := v.global_position
+		b.pilot.auto = {"mv": Vector2(0, 1), "btn": 1, "yaw": v.yaw, "pitch": 0.0 if v.k != "fly" else 0.1}
+		await wait(0.5)
+		var n := b.bolts.filter(func(x: Battle.Bolt) -> bool: return x.who == m).size()
+		await wait(1.3)
+		await shot("drive_" + k)
+		if is_instance_valid(v): check(v.global_position.distance_to(p) > 2.0, "%s moves %.1f" % [k, v.global_position.distance_to(p)])
+		check(n > 0 or k == "bomber", "%s fires" % k)
+		if k == "tank" and is_instance_valid(v):
+			b.pilot.first = true
+			await wait(0.4)
+			await shot("cockpit")
+			b.pilot.first = false
+			b.pilot.auto = {"btn": 2048}
+			await wait(0.3)
+			check(m.veh == null, "gets out")
+func t_blades() -> void:
+	var b := await _arena("temple", "showdown", 4)
+	var m := b.me
+	for x in b.men: if x != m: x.wait_t = 999
+	if not m.dead: m.die(null, Vector3.ZERO, false, "fall")
+	m.spawn("sela", b.map.on(0, 4, 0.1), 0.0)
+	var foe: Soldier = b.men.filter(func(x: Soldier) -> bool: return x.side != m.side)[0]
+	if not foe.dead: foe.die(null, Vector3.ZERO, false, "fall")
+	foe.spawn("vexis", b.map.on(0, 1.6, 0.1), PI)
+	foe.st.clear()
+	foe.brain = null
+	var h0 := foe.hp
+	for i in 3:
+		b.pilot.auto = {"btn": 1, "yaw": 0.0}
+		await wait(0.18)
+		if i == 1: await shot("blade")
+		b.pilot.auto = {"btn": 0, "yaw": 0.0}
+		await wait(0.35)
+	print("INFO blade took ", h0 - foe.hp)
+	check(foe.hp < h0, "a blade cuts")
+	foe.global_position = b.map.on(0, -14, 0.1)
+	b.pilot.auto = {"btn": 2, "yaw": 0.0}
+	await wait(0.5)
+	m.st.clear()
+	var hp := m.hp
+	var x := b.bolt(foe.eye() + Vector3(0, 0, 1), (m.mid() - foe.eye()).normalized() * 200, foe, 30, 30, Color.RED)
+	await wait(0.4)
+	check(m.hp >= hp, "a block stops a bolt")
+	check(x != null, "bolt")
+	await shot("block")
+	b.pilot.auto = {"btn": 0, "yaw": 0.0}
+	for x2 in b.men: x2.wait_t = 0.1
+	await wait(9)
+	await shot("showdown")
+	print("INFO score ", b.rules.score)
+func _run(map: String, mode: String, n: int, extra: Dictionary, sec: float, prep: Callable) -> Battle:
+	var b := await fight(map, mode, n, extra)
+	b.pilot.free = false
+	Engine.time_scale = 2.0
+	prep.call(b)
+	var t := 0.0
+	while t < sec and b.over_t <= 0:
+		await get_tree().process_frame
+		t += get_process_delta_time() / Engine.time_scale
+	print("INFO %s %s score %s lives %s stage %d wave %d over %s won %d  kills %d" % [mode, map, str(b.rules.score), str(b.rules.lives), b.rules.stage, b.rules.wave, b.over_t > 0, b.won, b.men.reduce(func(a: int, m: Soldier) -> int: return a + m.kills, 0)])
+	Engine.time_scale = 1.0
+	return b
+func t_modea() -> void:
+	var b := await _run("desert", "tdm", 12, {"watch": true}, 14, func(x: Battle) -> void: x.rules.goal_ = 12)
+	check(b.over_t > 0, "team deathmatch ends")
+	b = await _run("temple", "showdown", 4, {"watch": true}, 16, func(x: Battle) -> void: x.rules.goal_ = 3)
+	check(b.rules.score[0] + b.rules.score[1] > 0, "heroes fall")
+	b = await _run("coast", "hold", 10, {"watch": true}, 14, func(_x: Battle) -> void: pass)
+	check(b.rules.score[0] + b.rules.score[1] > 0, "capture and defend counts")
+func t_modeb() -> void:
+	var b := await _run("space", "stars", 10, {"watch": true}, 14, func(_x: Battle) -> void: pass)
+	check(b.vehs.size() > 10, "ships fly")
+	await shot("stars")
+	b = await _run("jungle", "coop", 4, {"watch": true}, 16, func(_x: Battle) -> void: pass)
+	check(b.rules.wave >= 1, "waves come")
+	await shot("coop")
+func t_modec() -> void:
+	var b := await _run("lava", "assault", 14, {"watch": true}, 22, func(_x: Battle) -> void: pass)
+	print("INFO deaths ", [0, 1].map(func(s: int) -> int: return b.men.reduce(func(a: int, m: Soldier) -> int: return a + (m.deaths if m.side == s else 0), 0)))
+	check(b.rules.lives[b.rules.att] < 70, "reinforcements fall")
+	b.rules.posts[2].own = b.rules.att
+	for p in b.map.props: if p.kind == "gen" and not p.gone: p.burst(null)
+	await wait(2)
+	print("INFO stage ", b.rules.stage)
+	check(b.rules.stage >= 1, "second stage opens")
+func t_moded() -> void:
+	var b := await _run("city", "supremacy", 12, {"watch": true}, 8, func(_x: Battle) -> void: pass)
+	b.rules.score = [99.9, 0.0]
+	for o: Dictionary in b.rules.posts: o.own = 0
+	for i in 60:
+		await wait(0.25)
+		if b.rules.ship and not b.rules.busy: break
+	check(b.rules.ship and b.map.id == "cruiser", "the battle goes aboard")
+	await wait(7)
+	await shot("aboard")
+	for p in b.map.props: if p.kind == "gen" and not p.gone: p.burst(null)
+	await wait(1.5)
+	check(b.rules.stage == 1, "the reactor opens")
+	b.rules.posts[0].own = b.rules.att
+	await wait(0.5)
+	check(b.over_t > 0, "supremacy can be won")
+func t_ult() -> void:
+	var b := await _arena("lava", "showdown", 4)
+	b.rules.goal_ = 999
+	var A0 := b.map.on(0, 6, 0.1)
+	var m := b.me
+	for x in b.men: if x != m: x.wait_t = 999
+	for h: String in ["sela", "orin", "juno"]:
+		if not m.dead: m.die(null, Vector3.ZERO, false, "fall")
+		m.spawn(h, A0, 0.0)
+		var foe: Soldier = b.men.filter(func(x: Soldier) -> bool: return x.side != m.side)[0]
+		if not foe.dead: foe.die(null, Vector3.ZERO, false, "fall")
+		foe.spawn("assault", A0 + Vector3(0, 0, -6), PI)
+		foe.brain = null
+		await wait(0.12)
+		Powers.use(m, Data.HEROES[h].ult)
+		for i in 6:
+			print("INFO ", h, " ", i, " me ", m.global_position.round(), " dead ", m.dead, " foe ", foe.global_position.round(), " dead ", foe.dead)
+			await wait(0.1)
+func _floor(l: Array) -> void:
+	for k: String in l:
+		var b := await fight(k, "tdm" if k != "cruiser" else "hold", 2, {"watch": true})
+		await get_tree().physics_frame
+		var miss := 0
+		var where := []
+		var n := 0
+		var drop := 0
+		for c in b.map.walk.size():
+			if b.map.walk[c] != 1: continue
+			n += 1
+			var p := b.map.mid(c)
+			var h := b.ray(p + Vector3.UP * 1.2, p - Vector3.UP * 1.2, 1 | 8)
+			if h.is_empty():
+				miss += 1
+				if where.size() < 8: where.append(p.round())
+		# people stand where the map says there is floor
+		var m := b.men[0]
+		m.human = true
+		m.brain = null
+		b.quiet = true
+		for i in 14:
+			var c := -1
+			while c < 0 or b.map.walk[c] != 1: c = randi() % b.map.walk.size()
+			var p := b.map.mid(c) if i > 0 else b.map.on(0, 2, 0.1)
+			if not m.dead: m.die(null, Vector3.ZERO, false, "fall")
+			m.spawn("assault", p + Vector3.UP * 0.1, 0)
+			m.btn = 0
+			m.mv = Vector2.ZERO
+			await wait(0.35)
+			if m.global_position.y < p.y - 1.5:
+				drop += 1
+				where.append("fell %s" % p.round())
+		print("INFO floor ", k, " cells ", n, " without floor ", miss, " fell ", drop, " ", where)
+		check(miss < 4 and drop == 0, "floor of " + k)
+func t_floora() -> void: await _floor(["lava", "jungle", "frost", "temple", "cruiser"])
+func t_floorb() -> void: await _floor(["city", "desert", "coast", "yard"])
+func t_play() -> void:  # as the player sees it, and how fast it runs
+	for q: Array in [["jungle", "supremacy"], ["lava", "assault"]]:
+		var b := await fight(q[0], q[1], 20)
+		b.me.wait_t = 0
+		b.rules.deploy(b.me, "assault", 0)
+		b.pilot.auto = {"mv": Vector2(0, 1), "btn": 8, "yaw": b.me.yaw}
+		await wait(3)
+		b.command()
+		b.command()
+		await wait(3)
+		await shot("play_%s_1" % q[0])
+		var near := b.men.filter(func(m: Soldier) -> bool: return not m.dead and m != b.me and m.squad == b.me.squad and m.side == b.me.side and m.global_position.distance_to(b.me.global_position) < 30).size()
+		print("INFO order ", b.order, " squad near ", near)
+		b.pilot.auto = {"btn": 3, "yaw": b.me.yaw, "pitch": 0.02}
+		await wait(0.6)
+		await shot("play_%s_2" % q[0])
+		b.pilot.auto = {}
+		Battle.prof.clear()
+		var f0 := Engine.get_frames_drawn()
+		var t0 := Time.get_ticks_msec()
+		await wait(4)
+		var n := float(Engine.get_frames_drawn() - f0)
+		var o := ""
+		for k: String in Battle.prof: o += "%s %.2f  " % [k, Battle.prof[k] / 1000.0 / n]
+		print("INFO %s fps %.1f gpu %.1f cpu %.1f draws %d   %s" % [q[0], n * 1000.0 / (Time.get_ticks_msec() - t0), RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), o])
+func t_big() -> void:
+	for q: Array in [["frost", 32], ["city", 32]]:
+		var b := await fight(q[0], "supremacy", q[1])
+		b.me.wait_t = 0
+		b.rules.deploy(b.me, "heavy", 0)
+		b.pilot.auto = {"mv": Vector2(0, 1), "btn": 8, "yaw": b.me.yaw}
+		await wait(9)
+		Battle.prof.clear()
+		var f0 := Engine.get_frames_drawn()
+		var t0 := Time.get_ticks_msec()
+		var worst := 0.0
+		while Time.get_ticks_msec() - t0 < 6000:
+			await get_tree().process_frame
+			worst = maxf(worst, get_process_delta_time())
+		var n := float(Engine.get_frames_drawn() - f0)
+		var o := ""
+		for k: String in Battle.prof: o += "%s %.2f  " % [k, Battle.prof[k] / 1000.0 / n]
+		print("INFO %s 32v32 fps %.1f worst %.0f ms gpu %.1f draws %d size %s   %s" % [q[0], n * 1000.0 / (Time.get_ticks_msec() - t0), worst * 1000, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), get_viewport().get_visible_rect().size, o])
+func t_camp() -> void:
+	G.main.mission(1)
+	await wait(1)
+	while G.main.load_ != null or G.b == null or not G.b.ready_: await get_tree().process_frame
+	await wait(1)
+	pass
+	var b := G.b
+	for i in 30:
+		await wait(0.2)
+		if b.hud.deploy.visible: break
+	check(b.hud.deploy.visible and b.hud.deploy.pick == "specialist", "the mission offers its fighter")
+	b.me.wait_t = 0
+	b.hud.deploy.deploy()
+	await wait(1)
+	check(not b.me.dead, "in the mission")
+	b.finish(0)
+	await wait(1)
+	check(G.prog.camp >= 2, "next mission opens %d" % G.prog.camp)
+	G.main.film(Data.CAMP[1].pre, "pre_1")
+	await wait(0.7)
+	b.hud.c.visible = false
+	await wait(0.5)
+	await shot("film_a")
+	G.main.cine.next.emit()
+	await wait(1.6)
+	await shot("film_b")
+	G.main.cine.next.emit()
+	await wait(1.6)
+	await shot("film_c")
+	G.main.cine.skip = true
+	G.main.cine.next.emit()
+	for i in 24:
+		await wait(0.4)
+		if G.main.pause: break
+		if G.main.cine:
+			G.main.cine.skip = true
+			G.main.cine.next.emit()
+	check(G.main.pause != null, "end buttons")
+	await shot("film_end")
+	G.main.mission(5)
+	while G.main.load_ != null or G.b == null or G.b == b or not G.b.ready_: await get_tree().process_frame
+	await wait(1.5)
+	check(G.b.map.id == "space", "space mission")
+	G.b.me.wait_t = 0
+	G.b.hud.deploy.open_()
+	G.b.hud.deploy.deploy()
+	await wait(2.5)
+	check(G.b.me.veh != null, "in the fighter")
+	await shot("space_me")
+func t_exe() -> void:  # one battle from the menu to the end, as a player would do it
+	G.main.to_menu()
+	await wait(1)
+	check(G.main.menu != null, "menu")
+	check(Snd.get_("mus_menu") != null and Snd.get_("shot0") != null and Snd.get_("v/sela_0") != null, "sounds are inside")
+	var miss := []
+	for k: String in ["shot0","shot1","shot2","shot3","shot4","shot5","orb","swing","swish","clash","cut","thud","deflect","whizz","ping","clink","boom1","boom2","cannon","rocket","flame","zap","push","dash","horn","scan","heal","place","field","flash","vent","cool","roll","jump","land","fall","crash","glass","stomp","engine","tick","tick2","level","step_snow","step_sand","step_mud","step_hard","far1","far2","flyby","loop_hum","loop_jet","loop_walk","amb_wind","amb_jungle","amb_lava","amb_rain","amb_sea","amb_ship","mus_calm","mus_war","mus_win","mus_lose","mus_menu","click","hover","deny","v/board_0","v/board_1","v/core","v/shield_0","v/shield_1"]: if Snd.get_(k) == null: miss.append(k)
+	for h: String in Data.HEROES: for i in 4: if Snd.get_("v/%s_%d" % [h, i]) == null: miss.append(h + str(i))
+	for i in Data.CAMP.size(): for w: String in ["pre", "post"]: for k in Data.CAMP[i][w].size(): if Snd.get_("v/%s_%d_%d" % [w, i, k]) == null: miss.append("%s_%d_%d" % [w, i, k])
+	print("INFO missing sounds ", miss)
+	check(miss.is_empty(), "all sounds and voices")
+	G.main.battle({"mode": "tdm", "map": "coast", "side": 1, "size": 12})
+	while G.main.load_ != null or G.b == null or not G.b.ready_: await get_tree().process_frame
+	await wait(1)
+	G.b.me.wait_t = 0
+	G.b.hud.deploy.pick = "heavy"
+	G.b.hud.deploy.deploy()
+	await wait(2)
+	check(not G.b.me.dead, "playing")
+	await shot("exe_play")
+	var n0 := G.b.bolts.size()
+	G.b.pilot.auto = {"btn": 1}
+	await wait(0.5)
+	check(G.b.me.heat > 0, "the gun fires")
+	G.b.rules.goal_ = 1
+	for i in 60:
+		await wait(0.3)
+		if G.main.pause: break
+	check(G.main.pause != null, "end screen")
+	await shot("exe_end")
+	G.main.to_menu()
+	await wait(0.6)
+	check(G.main.menu != null and G.b == null, "back in the menu")
+	check(FileAccess.file_exists("user://progress.save"), "progress saved")
+func t_faces() -> void:
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color(0.1, 0.13, 0.17)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	add_child(h)
+	for k: String in ["sela", "orin", "juno", "nyx", "ilya", "vexis", "brakk", "rhule"]:
+		var d := Doll3.new()
+		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		h.add_child(d)
+		d.close = 0.75
+		d.turn = 0.2
+		d.show_(k, Data.HEROES[k].side)
+	await wait(1.6)
+	await shot("faces")

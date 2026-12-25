@@ -1,0 +1,7 @@
+Space Wars. World, people, ships, pictures, sounds and music were made for this game by its own programs in the folder "tools".
+Engine: Godot Engine 4.8, MIT License, https://godotengine.org/license
+The human body shape comes from the same author's game Drakvarn.
+Voices were spoken by a computer:
+  sherpa-onnx, Apache License 2.0, https://github.com/k2-fsa/sherpa-onnx
+  Pocket TTS by Kyutai, exported to ONNX by KevinAHM, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+  Speakers: CSTR VCTK Corpus, Yamagishi, Veaux, MacDonald, University of Edinburgh, CC BY 4.0, cleaned by Kyutai, changed for this game, https://datashare.ed.ac.uk/handle/10283/3443

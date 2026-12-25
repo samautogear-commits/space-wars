@@ -307,6 +307,11 @@ func _slide(dt: float) -> void:  # people: the full truth of the physics
 			velocity.z = hz.z
 			move_and_collide(Vector3(0, -0.55, 0))
 			floor_ = true
+	var h := G.b.ray(p0 + Vector3.UP * 0.9, global_position + Vector3.UP * 0.02, 1)  # nobody is pressed through the ground
+	if not h.is_empty() and (h.normal as Vector3).y > 0.6 and h.position.y > global_position.y + 0.12:
+		global_position.y = h.position.y + 0.03
+		velocity.y = maxf(0.0, velocity.y)
+		floor_ = true
 	var b := G.b.map
 	if not b.inside:
 		var m := 150.0
@@ -549,7 +554,7 @@ func die(from: Soldier, dir: Vector3, head: bool, kind: String) -> void:
 # ---------------------------------------------------------------- how it looks
 func set_look() -> void:
 	if rig == null: return
-	var v := Vector4(flash, 0.0 if not hidden_() else 0.92 if G.b.me == null or G.b.me.side != side else 0.6, 0.0, 0.8 if has("invul") or has("aura") else 0.5 if has("rally") else 0.0)
+	var v := Vector4(flash, 0.0 if not hidden_() else 0.92 if G.b.me == null or G.b.me.side != side else 0.6, 0.0, 0.3 if has("invul") else 0.8 if has("aura") else 0.5 if has("rally") else 0.0)
 	if rig.has_meta("fx") and rig.get_meta("fx") == v: return
 	rig.set_meta("fx", v)
 	for n: MeshInstance3D in [rig.mi, rig.gun as MeshInstance3D, rig.gun2 as MeshInstance3D]: if n: n.set_instance_shader_parameter("fxs", v)

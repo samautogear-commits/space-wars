@@ -64,6 +64,11 @@ var ids := 0
 var loud := 0.0            # how hot the fight is near the listener
 var stats := {}
 var quiet := false
+var order := 0            # 0 free, 1 take the place under the crosshair, 2 stay with me
+var order_k := ""
+var order_t := 0.0
+var order_job := -1
+var order_out: Array = []
 static var prof := {}
 static func P(k: String, t0: int) -> void: prof[k] = prof.get(k, 0) + Time.get_ticks_usec() - t0
 func _ready() -> void:
@@ -111,6 +116,10 @@ func start(c: Dictionary) -> void:
 	ready_ = true
 	if net and not net.host: net.arrived()
 func load_map(which: String) -> void:
+	if order_job >= 0:
+		WorkerThreadPool.wait_for_task_completion(order_job)
+		order_job = -1
+	order = 0
 	done = 0.05
 	if map:
 		map.queue_free()
@@ -251,6 +260,7 @@ func _process(dt: float) -> void:
 	P("things", u1)
 	u1 = Time.get_ticks_usec()
 	if live: rules.tick(dt)
+	_order(dt)
 	P("rules", u1)
 	u1 = Time.get_ticks_usec()
 	if over_t > 0: over_t += dt
@@ -630,7 +640,46 @@ func prop_gone(p: Prop, by: Node) -> void:
 	if p.kind in ["gen", "core"]: pay(by as Soldier, 300, "Generator destroyed")
 	rules.prop_gone(p)
 	if net and net.host: net.saw("p", [map.props.find(p)])
-func goal(s: Soldier) -> String: return rules.goal(s)
+func goal(s: Soldier) -> String:
+	if order > 0 and me and s != me and s.side == me.side and s.squad == me.squad and fields.has(order_k): return order_k
+	return rules.goal(s)
+func command() -> void:  # the wish of the player for the own squad
+	if map.flying or me == null or me.dead: return
+	if net and not net.host:
+		hud.news("Only the host can give orders", me.side)
+		return
+	order = (order + 1) % 3
+	if order == 1:
+		var bd := -1.0
+		for k: String in places:
+			if not k.begins_with("p"): continue
+			var d := cam.global_basis.z.dot((cam.global_position - places[k]).normalized())
+			if d > bd:
+				bd = d
+				order_k = k
+		hud.news("Squad: take post %s" % Rules.LET[int(order_k.substr(1))], me.side)
+	elif order == 2:
+		order_k = "me"
+		order_t = 0.0
+		hud.news("Squad: stay with me", me.side)
+	else: hud.news("Squad: fight as you like", me.side)
+	for m in men: if m.brain: m.brain.goal_t = 0.0
+func _order(dt: float) -> void:
+	order_t -= dt
+	if order_job >= 0:
+		if not WorkerThreadPool.is_task_completed(order_job): return
+		WorkerThreadPool.wait_for_task_completion(order_job)
+		order_job = -1
+		if order_out[0] != null: fields["me"] = order_out[0]
+	if order != 2 or order_t > 0 or me == null or me.dead or map.flying: return
+	order_t = 1.5
+	places["me"] = me.global_position
+	spots["me"] = [] as Array[Vector3]
+	var c := map.nearest(map.cell(me.global_position))
+	var mp := map
+	var out := [null]
+	order_out = out
+	order_job = WorkerThreadPool.add_task(func() -> void: out[0] = mp.flow_from([c]))
 func place(g: String) -> Vector3: return places.get(g, Vector3.ZERO)
 func enemy_side(s: int) -> Vector3: return map.bases[rules.home(1 - s)]
 func cover(p: Vector3, threat: Vector3, mid: Vector3, _r: float) -> Vector3:
@@ -658,5 +707,6 @@ func finish(side: int) -> void:
 	if hud: hud.finished()
 	if net and net.host: net.saw("o", [side])
 func _exit_tree() -> void:
+	if order_job >= 0: WorkerThreadPool.wait_for_task_completion(order_job)
 	Engine.time_scale = 1.0
 	if G.b == self: G.b = null

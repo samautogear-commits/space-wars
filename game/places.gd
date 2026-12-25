@@ -786,7 +786,7 @@ func m_yard() -> void:
 		var f := 1.0 if s == 0 else -1.0
 		vpads[s] = [["tank", Vector3(-24, 0, 116 * f), 0.0 if s == 0 else PI], ["speeder", Vector3(20, 0, 114 * f), 0.0 if s == 0 else PI], ["fighter", Vector3(-30, 50, 200 * f), 0.0 if s == 0 else PI], ["interceptor", Vector3(30, 50, 200 * f), 0.0 if s == 0 else PI], ["bomber", Vector3(0, 60, 210 * f), 0.0 if s == 0 else PI]]
 	light(Vector3(-34, 60, 0), Color(1.0, 0.95, 0.88), 2.4, Color(0.34, 0.42, 0.60), 0.55)
-	heaven({"top": Color(0.004, 0.005, 0.012), "hor": Color(0, 0, 0), "cloud": -1.0, "stars": 1.0, "neb": Color(0.10, 0.12, 0.30), "neb2": Color(0.05, 0.22, 0.28), "planet": Vector4(0.2, -0.45, -0.7, 0.85), "pcol": Color(0.12, 0.30, 0.50), "pcol2": Color(0.30, 0.42, 0.25), "sunc": Color(1, 0.95, 0.85), "war": 1.2})
+	heaven({"top": Color(0.004, 0.005, 0.012), "hor": Color(0, 0, 0), "cloud": -1.0, "stars": 1.0, "neb": Color(0.10, 0.12, 0.30), "neb2": Color(0.05, 0.22, 0.28), "planet": Vector4(0.2, -0.45, -0.7, 0.85), "pcol": Color(0.10, 0.20, 0.32), "pcol2": Color(0.26, 0.28, 0.20), "sunc": Color(1, 0.95, 0.85), "war": 1.2})
 	fog(Color.BLACK, 0.0)
 	dust = Color(0.35, 0.36, 0.4)
 func m_space() -> void:

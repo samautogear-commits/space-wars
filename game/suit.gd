@@ -221,7 +221,7 @@ static func build(l: Dictionary) -> ArrayMesh:
 		for s: float in [-1.0, 1.0]: plate(g, cz, 1.07, 1.21, Vector2(0.140, 0.103) * K, Vector2(0.144, 0.106) * K, s * 92 - 26, s * 92 + 26, 0.008, 1)
 	else:
 		arm.call(B)
-		plate(g, cz, 1.30, 1.43, Vector2(cx, 0.116 if not fem else 0.126) * K, Vector2(0.118, 0.090) * K, -64, 64, 0.010, 2, -1, 10, 3, 0.006)
+		plate(g, cz, 1.285, 1.435, Vector2(cx, 0.116 if not fem else 0.126) * K, Vector2(0.118, 0.090) * K, -66, 66, 0.022, 2, -1, 18, 7, 0.006)
 	# collar
 	g.set_mat(under, U * 2.0, 0, 0.16)
 	ring(g, [[Vector3(0, 1.468, 0.013), 0.100 * k, 0.088 * k, 2], [Vector3(0, 1.500, 0.011), 0.078 * k, 0.076 * k, 2], [Vector3(0, 1.530, 0.010), 0.068 * k, 0.068 * k, 2]], 16, false)

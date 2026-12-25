@@ -79,6 +79,9 @@ func open_() -> void:
 	tab = 1 if md == "showdown" else 2 if md == "stars" else 0
 	if md == "showdown": pick = G.b.rules.free_hero(G.b.my_side)
 	elif md == "stars": pick = "fighter" if not Data.VEH.has(pick) else pick
+	elif G.b.cfg.has("free") and not G.b.cfg.has("seen"):
+		G.b.cfg["seen"] = true
+		pick = G.b.cfg.free
 	elif G.b.rules.cost(G.b.me, pick) != 0: pick = G.b.cfg.get("free", G.b.me.cls)
 	if Data.HEROES.has(pick): tab = 1
 	fill()

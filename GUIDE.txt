@@ -1,0 +1,39 @@
+SPACE WARS - Battle for the Helion Reach
+version 1.0.0
+
+START
+Double click "Space Wars" on the desktop. Or SpaceWars.exe in this folder.
+Keep SpaceWars.exe and SpaceWars.pck together.
+
+KEYS (you can change all of them in Settings, Keys)
+W A S D       walk, drive, fly
+Mouse         look and aim
+Left button   fire, strike
+Right button  aim, block with a blade
+Space         jump, fly up
+Shift         run, boost
+Ctrl          crouch, fly down
+Alt           roll away
+Q  E  G       your three abilities
+X             ultimate (heroes)
+F             punch
+R             cool the weapon
+C             enter or leave a vehicle
+V             first person or third person
+T             order for your squad
+B             emote
+Tab           score table
+Escape        menu
+Xbox and PlayStation pads work too.
+
+WAYS TO PLAY
+Instant action: seven kinds of battle against the computer. No internet needed.
+Campaign: eight missions with a story.
+Cooperative mission: eight waves.
+Multiplayer: one computer opens a battle, others in the same network find it.
+Over the internet the host must open port 47810 (UDP) in the router.
+
+GOOD TO KNOW
+You earn battle points in a fight. They buy heroes, tanks and starfighters.
+Levels open new weapons, attachments, cards and colours. Nothing costs money.
+If the game is slow: Settings, Picture, Quality.

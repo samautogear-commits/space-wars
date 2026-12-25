@@ -441,10 +441,11 @@ func leave(s: Soldier, force := false) -> void:
 	s.global_position = p
 	s.np = p
 	s.pitch = 0
-	s.rig.position = Vector3.ZERO
-	s.rig.rotation = Vector3(0, s.yaw, 0)
-	s.rig.visible = true
-	s.rig.seat = false
+	if s.rig:
+		s.rig.position = Vector3.ZERO
+		s.rig.rotation = Vector3(0, s.yaw, 0)
+		s.rig.visible = true
+		s.rig.seat = false
 	if not s.dead:
 		s.col.set_deferred("disabled", false)
 		s.collision_layer = 2 if s.side == 0 else 4
@@ -757,7 +758,7 @@ func wreck() -> void:
 	if s:
 		leave(s, true)
 		s.st.erase("invul")
-		s.rig.visible = false
+		if s.rig: s.rig.visible = false
 		s.die(by, Vector3.UP, false, "blast")
 	G.b.wrecked(self, by)
 	collision_layer = 0

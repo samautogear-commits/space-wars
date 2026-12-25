@@ -74,6 +74,7 @@ func tick(dt: float) -> void:
 		var zk := 1.0 / zoom
 		yaw -= lk.x * zk
 		pitch = clampf(pitch - lk.y * zk, -1.45, 1.45)
+		if Input.is_action_just_pressed("squad") and not G.testing() and not block: b.command()
 		if Input.is_action_just_pressed("view") and not G.testing():
 			first = not first
 			G.cfg.third = not first

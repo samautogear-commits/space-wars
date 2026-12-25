@@ -304,7 +304,7 @@ func _marks(S: Vector2, m: Soldier) -> void:
 		var fr := mate(s.side)
 		if fr and d > 42 or not fr and s.in_sight <= 0 and not (foe == s and t - foe_t < 1.0): continue
 		var q := scr(s.global_position + Vector3.UP * 2.12 * s.S)
-		if q.x < -99: continue
+		if q.x < -99 or q.x > S.x + 99 or absf(q.y) > S.y + 99: continue
 		if fr:
 			var cl := Color(0.55, 1, 0.65, 0.85) if m and s.squad == m.squad else Color(tc(s.side), 0.6)
 			c.draw_colored_polygon(PackedVector2Array([q, q + Vector2(-5, -8), q + Vector2(5, -8)]), cl)
@@ -321,7 +321,7 @@ func _marks(S: Vector2, m: Soldier) -> void:
 		var d := v.global_position.distance_to(b.cam.global_position)
 		if d > (130 if v.k != "fly" else 700): continue
 		var q := scr(v.global_position + Vector3.UP * (Vehicle.EYE[v.kind].y + 1.6))
-		if q.x < -99: continue
+		if q.x < -99 or q.x > S.x + 99 or absf(q.y) > S.y + 99: continue
 		c.draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), Color(tc(v.side), 0.85), false, 1.6)
 		if not mate(v.side) and (d < 90 or foe == v and t - foe_t < 1.5): Ui.bar(c, Rect2(q.x - 34, q.y - 14, 68, 4), v.hp / v.hpmax, G.TEAM[1])
 	for p in b.danger:
@@ -368,9 +368,12 @@ func _pain(S: Vector2, m: Soldier) -> void:
 		var an := atan2(d.z, d.x)
 		c.draw_arc(p, 120, an - 0.28, an + 0.28, 16, Color(1, 0.2, 0.12, a * 0.85), 7, true)
 	if red > 0.01:
-		for i in 6:
-			var w := 16.0 * (i + 1)
-			c.draw_rect(Rect2(Vector2(w, w) * 0.5, S - Vector2(w, w)), Color(1, 0.08, 0.04, red * 0.12), false, w)
+		var w := S.y * 0.16
+		var c0 := Color(1, 0.07, 0.04, red * 0.42)
+		var c1 := Color(1, 0.07, 0.04, 0.0)
+		var o := [Vector2.ZERO, Vector2(S.x, 0), S, Vector2(0, S.y)]
+		var n := [Vector2(w, w), Vector2(S.x - w, w), S - Vector2(w, w), Vector2(w, S.y - w)]
+		for i in 4: c.draw_polygon(PackedVector2Array([o[i], o[(i + 1) % 4], n[(i + 1) % 4], n[i]]), PackedColorArray([c0, c0, c1, c1]))
 	if m.has("stun") or m.has("stasis"): Ui.text(c, p + Vector2(0, 90), "STUNNED", 20, Color(0.6, 0.85, 1), HORIZONTAL_ALIGNMENT_CENTER, true)
 func _feeds(S: Vector2) -> void:
 	var y := 40.0

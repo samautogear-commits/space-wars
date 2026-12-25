@@ -29,11 +29,13 @@ static func cut(r: Rect2, k := 10.0) -> PackedVector2Array:  # a box with two co
 	var z := r.end
 	return PackedVector2Array([Vector2(a.x + k, a.y), Vector2(z.x, a.y), Vector2(z.x, z.y - k), Vector2(z.x - k, z.y), Vector2(a.x, z.y), Vector2(a.x, a.y + k)])
 static func panel(c: CanvasItem, r: Rect2, col := Color(0.02, 0.045, 0.07, 0.72), line := Color(0.62, 0.9, 1.0, 0.25), k := 10.0) -> void:
+	if r.size.x < 30 or r.size.y < 12: return
 	var p := cut(r, k)
 	c.draw_colored_polygon(p, col)
 	p.append(p[0])
 	c.draw_polyline(p, line, 1.2, true)
 static func bar(c: CanvasItem, r: Rect2, v: float, col: Color, back := Color(0, 0, 0, 0.5)) -> void:
+	if not is_finite(v): v = 0.0
 	c.draw_rect(r, back)
 	c.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(v, 0, 1), r.size.y)), col)
 const KIND := {"frag": 0, "impact": 0, "bombs": 0, "trap": 0, "flash": 7, "scatter": 5, "dart": 3, "scan": 3, "mark": 3, "bulwark": 1, "wall": 1, "dome": 1, "u_fort": 1, "aura": 4, "rally": 4, "overdrive": 6, "focus": 3, "turret": 5, "push": 8, "pull": 8, "stasis": 8, "u_quake": 8, "dash": 2, "hurl": 2, "whirl": 2, "u_blades": 2, "slam": 7, "charge": 6, "fan": 5, "u_barrage": 5, "rockets": 9, "strike": 9, "u_strike": 9, "flame": 10, "orbs": 10, "arc": 11, "drain": 11, "beam": 11, "u_nova": 7, "cloak": 12, "heal": 4, "jet": 6}

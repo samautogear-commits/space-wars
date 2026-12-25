@@ -166,7 +166,7 @@ func stop() -> void:
 			stop(), 20)), 22))
 	if b.net == null: v.add_child(Ui.btn("Start again", func() -> void:
 		get_tree().paused = false
-		battle(last), 22))
+		battle(_again()), 22))
 	v.add_child(Ui.btn("Leave the battle", func() -> void: to_menu(), 22))
 	if not G.testing(): f.grab_focus()
 func _after() -> void:
@@ -190,5 +190,9 @@ func _after() -> void:
 	if m: h.add_child(Ui.lab("Defeated %d   Fallen %d   Points %d   Posts %d     " % [m.kills, m.deaths, m.score, m.post_n], 19, Ui.GOLD, true))
 	if b.net == null:
 		if i >= 0 and b.won == b.my_side and i + 1 < Data.CAMP.size(): h.add_child(Ui.btn("Next mission", func() -> void: mission(i + 1), 22))
-		h.add_child(Ui.btn("Again", func() -> void: battle(last), 22))
+		h.add_child(Ui.btn("Again", func() -> void: battle(_again()), 22))
 	h.add_child(Ui.btn("Main menu", func() -> void: to_menu(), 22))
+func _again() -> Dictionary:  # the same battle, without what it remembered
+	var c := last.duplicate()
+	for k: String in ["seen", "told"]: c.erase(k)
+	return c

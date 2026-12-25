@@ -24,12 +24,14 @@ func _ready() -> void:
 	e.environment.background_mode = Environment.BG_CLEAR_COLOR
 	e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.environment.ambient_light_color = Color(0.62, 0.66, 0.74)
-	e.environment.ambient_light_energy = 0.65
+	e.environment.ambient_light_energy = 0.38
 	e.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
-	e.environment.tonemap_exposure = 1.25
+	e.environment.tonemap_exposure = 1.05
+	e.environment.adjustment_enabled = true
+	e.environment.adjustment_saturation = 1.3
 	e.environment.ssao_enabled = true
 	vp.add_child(e)
-	for a: Array in [[Vector3(-34, 32, 0), Color(1, 0.95, 0.88), 1.9, true], [Vector3(-14, 165, 0), Color(0.45, 0.72, 1), 2.2, false], [Vector3(-8, -65, 0), Color(0.75, 0.82, 1), 0.45, false]]:
+	for a: Array in [[Vector3(-34, 32, 0), Color(1, 0.93, 0.84), 1.15, true], [Vector3(-14, 165, 0), Color(0.45, 0.72, 1), 1.5, false], [Vector3(-8, -65, 0), Color(0.75, 0.82, 1), 0.45, false]]:
 		var l := DirectionalLight3D.new()
 		l.rotation_degrees = a[0]
 		l.light_color = a[1]
