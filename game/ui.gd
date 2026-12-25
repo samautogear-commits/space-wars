@@ -141,4 +141,17 @@ static func btn(t: String, f: Callable, s := 20, w := 0.0) -> Button:
 		f.call())
 	b.mouse_entered.connect(func() -> void: if not b.disabled: Beep.go("hover"))
 	return b
+static var signs := {}
+static func sign_(k: String) -> Texture2D:  # small drawn signs for the buttons
+	if signs.has(k): return signs[k]
+	var d: String = {"play": "<path d='M9 6l17 10L9 26z' fill='#9fe6ff'/>",
+		"people": "<g fill='#9fe6ff'><circle cx='11' cy='10' r='5'/><path d='M2 26c0-6 4-9 9-9s9 3 9 9z'/><circle cx='23' cy='12' r='4'/><path d='M22 26h8c0-6-3-8-7-8l-2 .4c1.500 2 1 4.600 1 7.600z'/></g>",
+		"gear": "<g stroke='#9fe6ff' fill='none' stroke-width='4'><circle cx='16' cy='16' r='7'/><path d='M16 2v6M16 24v6M2 16h6M24 16h6M6 6l4 4M22 22l4 4M26 6l-4 4M10 22l-4 4'/></g>",
+		"again": "<path d='M25 10a11 11 0 1 0 2 8' stroke='#9fe6ff' fill='none' stroke-width='3.500'/><path d='M28 4v9h-9z' fill='#9fe6ff'/>",
+		"door": "<path d='M16 5H6v22h10M12 16h15M21 10l6 6-6 6' stroke='#9fe6ff' fill='none' stroke-width='3'/>",
+		"down": "<path d='M16 4v15M9 13l7 7 7-7M5 27h22' stroke='#9fe6ff' fill='none' stroke-width='3.500'/>"}[k]
+	var im := Image.new()
+	if im.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>%s</svg>" % d, 0.85) != OK: return null
+	signs[k] = ImageTexture.create_from_image(im)
+	return signs[k]
 static func wipe(n: Node) -> void: for c in n.get_children(): c.queue_free()

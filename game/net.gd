@@ -1,7 +1,7 @@
 class_name Net extends Node
 # Playing together. The host's computer decides everything; the others send what they press and get back what happened.
 const PORT := 47810
-const VER := 1
+const VER := 2
 const MAXP := 15
 const KINDS := ["tank", "strider", "colossus", "speeder", "carrier", "fighter", "interceptor", "bomber", "capital"]
 const FLAGS := ["stun", "stasis", "burn", "cloak", "invul", "aura", "rally", "mark"]
@@ -26,16 +26,115 @@ var bolts := PackedFloat32Array()
 var my_id := 0
 var evs: Array = []
 var by_id := {}
+var relay: Relay           # the line over the meeting point, for people from outside
+var far := {}              # host: guests that came over it
+var listed := false        # the meeting point shows this lobby
+var dial_t := 0.0
+var info_t := 0.0
+var told := ""
+var why := "Connecting ..."
+var code := "%08x" % randi()
+var barred := {}
 func open_host(c: Dictionary) -> Error:
 	host = true
 	cfg = c
+	if Lobby.far_only: return OK
 	peer = ENetMultiplayerPeer.new()
 	var e := peer.create_server(PORT, MAXP, 3)
-	if e != OK: return e
+	if e != OK:  # another game holds the port: then only over the meeting point
+		peer = null
+		return OK
 	peer.peer_disconnected.connect(_left)
 	call_ = PacketPeerUDP.new()
 	if call_.bind(Lobby.FIND) != OK: call_ = null
 	return OK
+func me_id() -> int: return 1 if host else 99
+func card() -> Dictionary: return {"name": G.cfg.name, "mode": cfg.mode, "map": b.map.id if b and b.map else cfg.map, "people": people.size() + 1, "max": MAXP + 1, "ver": VER, "code": code}
+func _dial() -> void:  # the host puts its lobby on the list
+	dial_t = 20.0
+	var u := await Relay.address(self)
+	if not is_inside_tree() or relay != null: return
+	if u == "":
+		why = "The internet list is closed at the moment."
+		return
+	relay = Relay.new()
+	relay.host = true
+	if not relay.open(u): relay = null
+func _far_host(dt: float) -> void:
+	if relay == null:
+		dial_t -= dt
+		if dial_t <= 0: _dial()
+		return
+	relay.poll()
+	info_t -= dt
+	if relay.alive() and info_t <= 0:
+		info_t = 2.0
+		var c := card()
+		if told == "": relay.tell({"t": "open", "info": c})
+		elif told != str(c): relay.tell({"t": "info", "info": c})
+		told = str(c)
+	while relay and relay.news.size() > 0:
+		var d: Dictionary = relay.news.pop_front()
+		match str(d.get("t", "")):
+			"open": listed = true
+			"no": relay.close()
+			"left":
+				far.erase(int(d.get("id", 0)))
+				_left(int(d.get("id", 0)))
+	while relay.mail.size() > 0:
+		var m: Array = relay.mail.pop_front()
+		far[m[0]] = true
+		_open_parcel(m[0], m[1])
+	if relay.dead():
+		relay = null
+		listed = false
+		told = ""
+		dial_t = 8.0
+		why = "No line to the internet list. Trying again ..."
+		for w: int in far.keys(): _left(w)
+		far.clear()
+func _far_guest() -> void:
+	relay.poll()
+	while relay.mail.size() > 0: _open_parcel(1, relay.mail.pop_front()[1])
+	if relay.dead(): gone = true
+func _open_parcel(who: int, raw: PackedByteArray) -> void:
+	if raw.size() > 60000: return
+	var x: Variant = bytes_to_var(raw)
+	if not (x is Array and x.size() == 2 and x[0] is String): return
+	if host: _from_guest(who, x[0], x[1])
+	elif who == 1: _from_host(x[0], x[1])
+func kick(who: int) -> void:
+	if not people.has(who): return
+	barred[people[who].name] = true
+	if far.has(who): relay.tell({"t": "kick", "id": who})
+	elif peer: peer.disconnect_peer(who)
+	_left(who)
+func shut() -> void:  # the lobby closes, the battle goes on alone
+	for w: int in people.keys(): _left(w)
+	close()
+func open_far(id: int) -> Dictionary:  # join over the meeting point
+	host = false
+	var u := await Relay.address(self)
+	if u == "" : return {}
+	relay = Relay.new()
+	if not relay.open(u): return {}
+	var step := 0
+	for i in 500:
+		await get_tree().create_timer(0.03).timeout
+		if relay == null: return {}
+		if step == 0 and relay.alive():
+			step = 1
+			relay.tell({"t": "join", "id": id})
+		while relay.news.size() > 0:
+			var d: Dictionary = relay.news.pop_front()
+			if d.get("t", "") == "in":
+				step = 2
+				send("hello", [VER, G.cfg.name], 1, true)
+			elif d.get("t", "") == "no": refused = "This lobby is full or closed"
+		if not welcome.is_empty(): return welcome
+		if refused != "" or gone: break
+	close()
+	return {}
 func open_join(ip: String) -> Dictionary:
 	host = false
 	peer = ENetMultiplayerPeer.new()
@@ -55,37 +154,39 @@ func open_join(ip: String) -> Dictionary:
 func close() -> void:
 	if peer: peer.close()
 	if call_: call_.close()
+	if relay: relay.close()
+	relay = null
+	listed = false
 	peer = null
 	call_ = null
 func _exit_tree() -> void: if b != null and G.b != b: close()
 # ---------------------------------------------------------------- parcels
 func send(k: String, d: Variant, to := 0, safe := false) -> void:
-	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
 	if host and people.is_empty() and to == 0: return
+	var raw := var_to_bytes([k, d])
+	if relay and (not host or (to == 0 and not far.is_empty()) or far.has(to)): relay.put(to, safe, raw)
+	if far.has(to) or peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
+	if host and to == 0 and people.size() == far.size(): return
 	peer.set_target_peer(to)
 	peer.transfer_mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if safe else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
 	peer.transfer_channel = 1 if safe else 2
-	peer.put_packet(var_to_bytes([k, d]))
+	peer.put_packet(raw)
 func _process(dt: float) -> void:
-	if peer == null: return
 	asked -= dt
-	peer.poll()
+	if host and b: _far_host(dt)
+	elif relay: _far_guest()
+	if peer: peer.poll()
 	while peer and peer.get_available_packet_count() > 0:
 		var who := peer.get_packet_peer()
-		var raw := peer.get_packet()
-		if raw.size() > 60000: continue
-		var x: Variant = bytes_to_var(raw)
-		if not (x is Array and x.size() == 2 and x[0] is String): continue
-		if host: _from_guest(who, x[0], x[1])
-		elif who == 1: _from_host(x[0], x[1])
+		_open_parcel(who, peer.get_packet())
 	if call_:
 		while call_.get_available_packet_count() > 0:
 			if call_.get_packet().get_string_from_utf8() != "SPACEWARS?": continue
 			call_.set_dest_address(call_.get_packet_ip(), call_.get_packet_port())
-			call_.put_packet(var_to_bytes({"name": G.cfg.name, "mode": cfg.mode, "map": cfg.map, "people": people.size() + 1, "port": PORT}))
+			call_.put_packet(var_to_bytes(card().merged({"port": PORT})))
 	if gone and not host and b and G.main.b == b:
 		gone = false
-		G.main.to_menu.call_deferred("The host has left the battle.")
+		G.main.to_menu.call_deferred("The lobby has been closed, or the line broke.")
 # ---------------------------------------------------------------- the host listens
 func _num(v: Variant) -> bool: return (v is float or v is int) and is_finite(float(v))
 func _from_guest(who: int, k: String, d: Variant) -> void:
@@ -95,11 +196,18 @@ func _from_guest(who: int, k: String, d: Variant) -> void:
 			if d.size() < 2 or not d[0] is int or d[0] != VER or people.size() >= MAXP or people.has(who):
 				send("no", ["Another version, or the battle is full"], who, true)
 				return
+			var nm := str(d[1]).strip_edges().strip_escapes().left(16)
 			var n := [1 if cfg.get("side", 0) == 0 else 0, 1 if cfg.get("side", 0) == 1 else 0]
 			for p: int in people: n[people[p].side] += 1
 			var s := 0 if n[0] <= n[1] or cfg.mode == "coop" else 1
-			people[who] = {"name": str(d[1]).strip_edges().left(16), "side": s, "man": null}
+			var most := int(cfg.get("size", Data.MODES[cfg.mode].size))  # nobody comes who would find no place
+			if n[s] >= most and cfg.mode != "coop": s = 1 - s
+			if n[s] >= most or barred.has(nm):
+				send("no", ["The battle is full"], who, true)
+				return
+			people[who] = {"name": nm, "side": s, "man": null}
 			var c := cfg.duplicate()
+			for k2: String in ["mission", "free", "fast", "seen", "told"]: c.erase(k2)
 			c["side"] = s
 			c["watch"] = true
 			c["guest"] = true
@@ -158,7 +266,7 @@ func _seat(who: int) -> void:
 		s.deaths = 0
 		s.wait_t = 1.0
 		if b.hud: b.hud.news("%s has joined" % q.name, q.side)
-	send("you", [q.man.id], who, true)
+	send("you", [q.man.id, b.men.map(func(m: Soldier) -> int: return m.id), b.vehs.filter(func(v: Vehicle) -> bool: return v.k == "ship").map(func(v: Vehicle) -> int: return v.id)], who, true)
 	# all that is alive or broken already
 	for m in b.men: if not m.dead: send("e", ["s", _birth(m)], who, true)
 	var pr := []
@@ -291,7 +399,7 @@ func input(s: Soldier) -> void:
 func _from_host(k: String, d: Variant) -> void:
 	match k:
 		"hi":
-			welcome = d[0]
+			if d is Array and d.size() > 0 and d[0] is Dictionary and Data.MODES.has(d[0].get("mode", "")) and Data.MAPS.has(d[0].get("map", "")): welcome = d[0]
 			return
 		"no":
 			refused = d[0]
@@ -300,6 +408,7 @@ func _from_host(k: String, d: Variant) -> void:
 	replay = true
 	match k:
 		"you":
+			_same_numbers(d)
 			var m := man(d[0])
 			if m:
 				my_id = d[0]
@@ -448,7 +557,19 @@ func _event(k: String, d: Array) -> void:
 			for i: int in d: if i < b.map.props.size() and not b.map.props[i].gone: b.map.props[i].burst(null)
 		"m": _go(d[0])
 		"o": b.finish(d[0])
+func _same_numbers(d: Array) -> void:  # who joins late has counted differently: take the numbers of the host
+	if d.size() < 3: return
+	by_id.clear()
+	for i in mini(b.men.size(), d[1].size()): b.men[i].id = d[1][i]
+	var n := 0
+	for i in range(b.vehs.size()):
+		var v := b.vehs[i]
+		if v.k == "ship" and n < d[2].size():
+			v.id = d[2][n]
+			n += 1
+		else: v.id = -1 - i  # not one of the host's, goes with the next news
 func _go(to: String) -> void:
+	if not Data.MAPS.has(to): return
 	b.hud.fade(true)
 	b.ready_ = false
 	for m in b.men:

@@ -8,4 +8,4 @@ A third and first person battle game in an original universe, the Helion Reach. 
 
 `game/` is the Godot project, `tools/` makes the art and sound, tests and packs. See `GUIDE.txt` for the keys and `CREDITS.txt` for licences.
 
-`tools/check.sh` finds script errors, `tools/qa.sh <scene>` runs a test of `game/qa.gd`, `tools/pack.sh 1.1.0` builds the game.
+`tools/check.sh` finds script errors, `tools/qa.sh <scene>` runs a test of `game/qa.gd`, `tools/pack.sh 1.2.0` builds the game.

@@ -1,5 +1,5 @@
 # a fresh desktop icon for every version, the older ones of this game go away.  usage: desktop.ps1 1.1.0
-param([Parameter(Mandatory)][string]$V)
+param([Parameter(Mandatory)][string]$V,[switch]$IconOnly)
 Add-Type -AssemblyName System.Drawing
 $d=(Resolve-Path "$PSScriptRoot\..\dist\SpaceWars").Path; $src=[Drawing.Image]::FromFile((Resolve-Path "$PSScriptRoot\..\game\icon.png").Path); $ico="$d\SpaceWars-$V.ico"
 $hue=([version]$V).Major*70+([version]$V).Minor*47+([version]$V).Build*23   # another colour for every version
@@ -12,8 +12,8 @@ foreach($n in 256,128,64,48,32,16){
   $m=New-Object IO.MemoryStream; $b.Save($m,[Drawing.Imaging.ImageFormat]::Png); $png+=,$m.ToArray(); if($n -eq 256){ $b.Save("$PSScriptRoot\..\shots\icon_new.png") } }
 $o=New-Object IO.MemoryStream; $w=New-Object IO.BinaryWriter $o; $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]6); $at=6+16*6; $i=0
 foreach($n in 256,128,64,48,32,16){ $w.Write([byte]($n%256)); $w.Write([byte]($n%256)); $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$png[$i].Length); $w.Write([uint32]$at); $at+=$png[$i].Length; $i++ }
-foreach($p in $png){ $w.Write([byte[]]$p) }; [IO.File]::WriteAllBytes($ico,$o.ToArray())
+foreach($p in $png){ $w.Write([byte[]]$p) }; [IO.File]::WriteAllBytes($ico,$o.ToArray()); if($IconOnly){ return }
 $desk=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $desk "Space Wars $V.lnk"; $sh=New-Object -ComObject WScript.Shell
 $s=$sh.CreateShortcut($l); $s.TargetPath="$d\SpaceWars.exe"; $s.WorkingDirectory=$d; $s.IconLocation="$ico,0"; $s.Description="Space Wars $V"; $s.Save()
-if(Test-Path $l){ Get-ChildItem $desk -Filter 'Space Wars*.lnk' | Where-Object { $_.FullName -ne $l -and $sh.CreateShortcut($_.FullName).TargetPath -eq "$d\SpaceWars.exe" } | ForEach-Object { Remove-Item $_.FullName; "deleted old icon: $($_.Name)" } }
+if(Test-Path $l){ Get-ChildItem $desk -Filter 'Space Wars*.lnk' | Where-Object { $_.FullName -ne $l -and $sh.CreateShortcut($_.FullName).TargetPath -like "$(Split-Path $d)\*" } | ForEach-Object { Remove-Item $_.FullName; "deleted old icon: $($_.Name)" } }
 & "$env:SystemRoot\System32\ie4uinit.exe" -show; "on the desktop: $(Get-ChildItem $desk -Filter 'Space Wars*.lnk' | ForEach-Object Name) -> $($s.TargetPath)"

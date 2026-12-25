@@ -95,6 +95,7 @@ func _scene() -> void:
 func _process(dt: float) -> void:
 	t += dt
 	fx.tick(dt)
+	_update_text()
 	cam.look_at_from_position(Vector3(-30 + sin(t * 0.05) * 14, 14 + sin(t * 0.07) * 5, 40), Vector3(20, 0, -90))
 	(ships[0][0] as Node3D).position.x = 40 + sin(t * 0.03) * 8
 	for i in range(2, ships.size()):
@@ -154,14 +155,19 @@ func home() -> void:
 	stack.clear()
 	shade.color = Color(0, 0.012, 0.03, 0.12)
 	if page: page.queue_free()
+	var all := Control.new()
+	all.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	all.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(all)
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.add_theme_constant_override("margin_left", 84)
 	m.add_theme_constant_override("margin_top", 70)
 	m.add_theme_constant_override("margin_bottom", 40)
 	m.add_theme_constant_override("margin_right", 60)
-	ui.add_child(m)
-	page = m
+	all.add_child(m)
+	_update_bar(all)
+	page = all
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 9)
 	v.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -178,6 +184,7 @@ func home() -> void:
 	for q: Array in [["Instant action", play], ["Campaign", camp], ["Cooperative mission", coop], ["Multiplayer", multi], ["Fighters and gear", gear], ["Your progress", deeds], ["Settings", opts], ["Leave the game", func() -> void: G.main.leave()]]:
 		var f: Callable = q[1]
 		var b := Ui.btn(q[0], func() -> void: open_(f, home) if q[0] != "Leave the game" else f.call(), 25, 400)
+		if q[0] == "Multiplayer": b.icon = Ui.sign_("people")
 		v.add_child(b)
 		if first == null: first = b
 	var lv := G.level(G.prog.xp)
@@ -265,15 +272,32 @@ func coop() -> void:
 	var v := sheet("Cooperative mission", "Eight waves. Alone with three computer friends, or with people over the net.")
 	_choice(v, Data.MODES.coop.maps.map(func(k: String) -> Array: return [k, "%s   %s" % [Data.MAPS[k].n, Data.MAPS[k].t]]), "", func(k: String) -> void: G.main.battle({"mode": "coop", "map": k, "side": 0, "size": 4}), 560, 22)
 func multi() -> void:
-	var v := sheet("Multiplayer", "One computer hosts, the others join.")
+	var v := sheet("Multiplayer", "Join somebody, or let others join you.")
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 30)
+	h.add_theme_constant_override("separation", 34)
 	v.add_child(h)
+	var b := VBoxContainer.new()
+	b.custom_minimum_size.x = 700
+	b.add_theme_constant_override("separation", 9)
+	h.add_child(b)
+	b.add_child(Ui.lab("Open lobbies", 24, Ui.GOLD, true))
+	var st := Ui.lab("Looking ...", 17, Color(0.8, 0.9, 1))
+	b.add_child(st)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 400
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	b.add_child(sc)
+	var ql := VBoxContainer.new()
+	ql.name = "Lobbies"
+	ql.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(ql)
+	hint = Ui.lab("", 19, Color(1, 0.7, 0.5))
+	b.add_child(hint)
 	var a := VBoxContainer.new()
-	a.custom_minimum_size.x = 460
+	a.custom_minimum_size.x = 420
 	a.add_theme_constant_override("separation", 9)
 	h.add_child(a)
-	a.add_child(Ui.lab("Host a battle", 22, Ui.GOLD, true))
+	a.add_child(Ui.lab("Open your own", 24, Ui.GOLD, true))
 	var om := OptionButton.new()
 	for k: String in Data.MODES: om.add_item(Data.MODES[k].n)
 	om.selected = Data.MODES.keys().find(pick.mode)
@@ -285,32 +309,62 @@ func multi() -> void:
 		for k: String in Data.MODES[Data.MODES.keys()[om.selected]].maps: op.add_item(Data.MAPS[k].n)
 	fill.call()
 	om.item_selected.connect(func(_i: int) -> void: fill.call())
-	a.add_child(Ui.btn("Open the battle", func() -> void:
+	var go := Ui.btn("Start with an open lobby", func() -> void:
 		var k: String = Data.MODES.keys()[om.selected]
-		G.main.host({"mode": k, "map": Data.MODES[k].maps[op.selected], "side": 0, "size": mini(16, Data.MODES[k].size)}), 24))
-	var b := VBoxContainer.new()
-	b.custom_minimum_size.x = 560
-	b.add_theme_constant_override("separation", 9)
-	h.add_child(b)
-	b.add_child(Ui.lab("Join", 22, Ui.GOLD, true))
-	var ql := VBoxContainer.new()
-	b.add_child(Ui.btn("Quick match: find a battle in this network", func() -> void:
-		Ui.wipe(ql)
-		ql.add_child(Ui.lab("Looking ...", 18, Color(0.8, 0.9, 1)))
-		var l: Array = await Lobby.find(self)
-		if not is_instance_valid(ql): return
-		Ui.wipe(ql)
-		if l.is_empty(): ql.add_child(Ui.lab("No open battle found. Host one yourself.", 18, Color(1, 0.7, 0.5)))
-		for q: Dictionary in l: ql.add_child(Ui.btn("%s   %s on %s   %d people" % [q.name, Data.MODES[q.mode].n, Data.MAPS[q.map].n, q.people], func() -> void: G.main.join(q.ip), 18)), 22))
-	b.add_child(ql)
-	b.add_child(Ui.lab("Or type the address of the host", 16, Color(0.8, 0.9, 1)))
+		G.main.host({"mode": k, "map": Data.MODES[k].maps[op.selected], "side": 0, "size": mini(16, Data.MODES[k].size)}), 22)
+	go.icon = Ui.sign_("people")
+	a.add_child(go)
+	var x := Ui.lab("In any battle: press Escape and turn the lobby on.", 17, Color(0.8, 0.9, 1))
+	x.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	a.add_child(x)
+	a.add_child(Ui.lab("Or type an address", 16, Color(1, 1, 1, 0.6)))
 	var e := LineEdit.new()
 	e.placeholder_text = "192.168.1.20"
-	b.add_child(e)
-	b.add_child(Ui.btn("Join this address", func() -> void: if e.text.strip_edges() != "": G.main.join(e.text.strip_edges()), 20))
-	hint = Ui.lab("", 18, Color(1, 0.7, 0.5))
-	b.add_child(hint)
-	v.add_child(Ui.lab("Over the internet the host has to open port %d (UDP) in the router. Computer fighters fill the empty places." % Net.PORT, 15, Color(1, 1, 1, 0.6)))
+	a.add_child(e)
+	a.add_child(Ui.btn("Join this address", func() -> void: if e.text.strip_edges() != "": G.main.join(e.text.strip_edges()), 17))
+	_look(ql, st)
+func _look(ql: VBoxContainer, st: Label) -> void:  # the list renews itself as long as the page is open
+	var was := "?"
+	while is_instance_valid(ql) and ql.is_inside_tree():
+		var near: Array = await Lobby.find(self)
+		if not is_instance_valid(self) or not is_inside_tree(): return
+		var wide: Variant = await Relay.lobbies(self)
+		if not is_instance_valid(ql) or not ql.is_inside_tree(): return
+		var l := Lobby.join_lists(near, wide if wide is Array else [])
+		st.text = ("No open lobby at the moment. This list renews itself." if l.is_empty() else "%d open. Click one to join." % l.size()) + ("" if wide is Array else "\nThe internet list is closed. Only your home network is shown.")
+		if str(l) != was:
+			was = str(l)
+			Ui.wipe(ql)
+			for q: Dictionary in l:
+				var old: bool = q.ver != Net.VER
+				var full: bool = q.people >= q.max
+				var o := Ui.btn("%s's lobby    %d of %d people%s\n%s, %s" % [q.name, q.people, q.max, "   FULL" if full else "   other version, press Update" if old else "", Data.MODES[q.mode].n, Data.MAPS[q.map].n], func() -> void: G.main.join(q.ip, q.id, q.name + "'s lobby"), 20)
+				o.icon = Ui.sign_("people")
+				o.disabled = old or full
+				ql.add_child(o)
+		await get_tree().create_timer(3.0).timeout
+var up_b: Button
+var up_l: Label
+func _update_bar(m: Control) -> void:  # at the bottom of the first screen
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	h.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	h.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	h.offset_right = -40
+	h.offset_bottom = -30
+	h.add_theme_constant_override("separation", 16)
+	m.add_child(h)
+	up_l = Ui.lab("", 18, Color(0.8, 0.92, 1))
+	h.add_child(up_l)
+	up_b = Ui.btn("Update", func() -> void: if G.main and G.main.up: G.main.up.start(), 24)
+	up_b.icon = Ui.sign_("down")
+	h.add_child(up_b)
+func _update_text() -> void:
+	if up_b == null or not is_instance_valid(up_b) or G.main == null or G.main.up == null: return
+	var u: Updater = G.main.up
+	up_l.text = u.say if u.say != "" else "Version %s" % u.version()
+	up_b.disabled = u.busy
+	up_b.text = "Update  %d %%" % (u.part * 100) if u.part >= 0 else "Update"
 func gear() -> void:
 	var v := sheet("Fighters and gear")
 	var h := HBoxContainer.new()

@@ -1,5 +1,5 @@
 SPACE WARS - Battle for the Helion Reach
-version 1.1.0
+version 1.2.0
 
 START
 Double click "Space Wars" on the desktop. Or SpaceWars.exe in this folder.
@@ -30,8 +30,14 @@ WAYS TO PLAY
 Instant action: seven kinds of battle against the computer. No internet needed.
 Campaign: eight missions with a story.
 Cooperative mission: eight waves.
-Multiplayer: one computer opens a battle, others in the same network find it.
-Over the internet the host must open port 47810 (UDP) in the router.
+Multiplayer: in any battle press Escape and turn "Multiplayer lobby" ON.
+Others see your lobby under Multiplayer in the first menu and click it to join.
+In your home network this always works. Over the internet it works while the
+internet list is open; the Multiplayer page tells you.
+
+UPDATE
+Press Update at the bottom of the first screen. The game gets the newest version,
+closes, and opens the new one. Your progress stays.
 
 GOOD TO KNOW
 You earn battle points in a fight. They buy heroes, tanks and starfighters.

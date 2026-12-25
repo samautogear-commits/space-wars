@@ -317,6 +317,130 @@ func t_lines() -> void:  # what the voices have to say: file, person, speed, pit
 		var f := FileAccess.open(OS.get_environment("SHOTS") + "/jobs%d.txt" % k, FileAccess.WRITE)
 		for i in o.size(): if i % 2 == k: f.store_string(o[i] + "\n")
 	print("INFO lines ", o.size())
+func _lobby_host(url: String) -> void:  # a battle alone, then the switch in the pause menu
+	Relay.test_url = url
+	Lobby.far_only = url != ""
+	G.main.battle({"mode": "supremacy", "map": "desert", "side": 0, "size": 8, "mission": 0, "free": "assault"} if url == "" else {"mode": "assault", "map": Data.MODES.assault.maps[0], "side": 0, "size": 8})
+	while G.b == null or not G.b.ready_ or G.main.load_ or G.main.cine:
+		if G.main.cine: G.main.cine.skip = true if "skip" in G.main.cine else false
+		await get_tree().process_frame
+	await wait(3)
+	G.main.stop()
+	check(get_tree().paused, "alone the pause stops the battle")
+	await shot("lobby_off_" + G.qa)
+	(G.main.pause.find_child("Lobby", true, false) as Button).pressed.emit()
+	await wait(2.5)
+	check(G.b.net != null and not get_tree().paused, "lobby on, the battle runs")
+	if url != "": check(G.b.net.listed, "the internet list has it")
+	await shot("lobby_on_" + G.qa)
+	var n: Net = G.b.net
+	for i in 300:
+		await wait(0.2)
+		if n.people.size() > 0 and n.people.values()[0].man != null and not n.people.values()[0].man.dead: break
+	check(n.people.size() == 1, "a guest has joined")
+	if n.people.is_empty(): return
+	var m: Soldier = n.people.values()[0].man
+	check(m != null and not m.dead, "the guest is in the battle")
+	if url != "": check(n.far.size() == 1, "the guest came over the meeting point")
+	if m == null: return
+	var p := m.global_position
+	await wait(4)
+	check(m.global_position.distance_to(p) > 4, "the guest walks")
+	await shot("lobby_guest_" + G.qa)
+	print("INFO fps ", Engine.get_frames_per_second(), " moved ", m.global_position.distance_to(p))
+	(G.main.pause.find_child("Lobby", true, false) as Button).pressed.emit()
+	await wait(1)
+	check(G.b.net == null and get_tree().paused and not m.human and m.brain != null, "lobby off, the computer takes over")
+	G.main.resume()
+	await wait(3)
+	check(G.b.ready_ and not get_tree().paused, "the battle goes on alone")
+	G.main.lobby(true)
+	await wait(1.5)
+	check(G.b.net != null, "and can be opened again")
+func _lobby_join(url: String) -> void:
+	Relay.test_url = url
+	Lobby.far_only = url != ""
+	G.main.to_menu()
+	G.main.menu.open_(G.main.menu.multi, G.main.menu.home)
+	var o: Button
+	for i in 400:
+		await wait(0.2)
+		var l: Node = G.main.menu.page.find_child("Lobbies", true, false)
+		if l and l.get_child_count() > 0 and not l.get_child(0).is_queued_for_deletion():
+			o = l.get_child(0)
+			break
+	check(o != null and not o.disabled, "the lobby stands in the Multiplayer menu")
+	if o == null: return
+	print("INFO ", o.text.replace("\n", " / "))
+	await shot("lobby_list_" + G.qa)
+	o.pressed.emit()
+	for i in 200:
+		await wait(0.2)
+		if G.b and G.b.ready_ and G.b.me: break
+	check(G.b != null and G.b.me != null, "one click and the guest has a fighter")
+	if G.b == null or G.b.me == null: return
+	var b := G.b
+	check((b.net.relay != null) == (url != ""), "the right way was taken")
+	for i in 60:
+		await wait(0.2)
+		if b.me.wait_t <= 0: break
+	b.net.ask("assault", 0, null)
+	for i in 40:
+		await wait(0.2)
+		if not b.me.dead: break
+	check(not b.me.dead, "guest begins")
+	var at := b.me.global_position
+	b.pilot.auto = {"mv": Vector2(0, 1), "btn": 8, "yaw": b.me.yaw}
+	await wait(3)
+	await shot("lobby_play_" + G.qa)
+	print("INFO moved ", b.me.global_position.distance_to(at), " alive ", b.men.filter(func(m: Soldier) -> bool: return not m.dead).size(), " vehicles ", b.vehs.size())
+	check(b.men.filter(func(m: Soldier) -> bool: return not m.dead).size() > 6, "others are seen")
+	for i in 150:
+		await wait(0.2)
+		if G.main.b == null: break
+	check(G.main.b == null and G.main.menu != null, "lobby closed: back in the menu")
+func t_lhost() -> void: await _lobby_host("")
+func t_ljoin() -> void: await _lobby_join("")
+func t_rhost() -> void: await _lobby_host("ws://127.0.0.1:%d" % Server.PORT)
+func t_rjoin() -> void: await _lobby_join("ws://127.0.0.1:%d" % Server.PORT)
+func t_update() -> void:  # the real way from GitHub, into a test folder
+	var u := Updater.new()
+	G.main.up = u
+	G.main.add_child(u)
+	check(Updater.newer("1.10.0", "1.9.9") and not Updater.newer("1.2.0", "1.2.0") and not Updater.newer("1.1.9", "1.2.0"), "versions are compared")
+	check(not Updater.plain("1.2/../x") and Updater.plain("1.2.0"), "odd versions are refused")
+	G.main.to_menu()
+	await wait(1)
+	u.now_v = "99.0.0"
+	await u.start()
+	check(u.say.begins_with("You have the newest"), "newest: " + u.say)
+	await shot("update_newest")
+	var dead := TCPServer.new()  # somebody who takes the call and never says a word
+	dead.listen(47650, "127.0.0.1")
+	u.stall = 3000
+	var t := Time.get_ticks_msec()
+	var r := await u._ask("http://127.0.0.1:47650/x", OS.get_user_data_dir() + "/x.tmp")
+	check(r[0] != HTTPRequest.RESULT_SUCCESS and Time.get_ticks_msec() - t < 6000, "a frozen download is given up")
+	u.stall = 45000
+	u.now_v = "1.0.0"
+	u.where = OS.get_user_data_dir() + "/up"
+	u.launch = ["--headless", "--", "--qa=none"]
+	u.start()
+	var mid := false
+	for i in 7200:
+		await wait(0.25)
+		if not mid and u.part > 0.3 and u.part < 0.9:
+			mid = true
+			print("INFO ", u.say)
+			await shot("update_half")
+		if not u.busy: break
+	print("INFO ", u.say, "  ", u.ready_exe.get_file())
+	check(mid, "progress is shown")
+	check(FileAccess.file_exists(u.ready_exe) and FileAccess.file_exists(u.ready_exe.get_base_dir() + "/SpaceWars.pck"), "the new version is installed")
+	check(u.say.begins_with("Opening"), "the new version was opened")
+	await shot("update_done")
+	var bad := Updater._unpack(u.ready_exe, "00", u.where + "/x", "1.0.0")
+	check(bad.contains("damaged"), "a damaged download is refused")
 func t_nhost() -> void:
 	G.main.host({"mode": "supremacy", "map": "desert", "side": 0, "size": 8})
 	while G.b == null or not G.b.ready_: await get_tree().process_frame

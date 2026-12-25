@@ -8,11 +8,16 @@ var pause: Control
 var ended := 0.0
 var cine: Cine
 var last := {}
+var up: Updater
+var open_ := false          # the lobby stays open from battle to battle
 func _ready() -> void:
 	G.main = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--qa="): G.qa = a.substr(5)
+	if "--server" in OS.get_cmdline_user_args():
+		add_child(Server.new())
+		return
 	G.load_all()
 	Ui.fonts()
 	Look.window()
@@ -25,6 +30,8 @@ func _ready() -> void:
 	if G.testing():
 		add_child(Qa.new())
 		return
+	up = Updater.new()
+	add_child(up)
 	to_menu()
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: leave()
 func leave() -> void:
@@ -32,6 +39,7 @@ func leave() -> void:
 	get_tree().quit()
 func to_menu(said := "") -> void:
 	get_tree().paused = false
+	open_ = false
 	_drop()
 	menu = Menu.new()
 	add_child(menu)
@@ -76,7 +84,7 @@ func battle(c: Dictionary, net: Net = null) -> void:
 		b.net = net
 		b.add_child(net)
 		net.b = b
-		b.my_peer = net.peer.get_unique_id()
+		b.my_peer = net.me_id()
 	var w := b
 	await b.start(c)
 	if b != w: return
@@ -89,6 +97,22 @@ func battle(c: Dictionary, net: Net = null) -> void:
 		if b != w: return
 	b.hud.c.visible = true
 	b.pilot.dead_t = 9.0
+	if open_ and b.net == null: lobby(true)
+func lobby(on: bool) -> void:  # the switch in the pause menu: others may come into this battle, or not any more
+	if b == null or on == (b.net != null) or b.net and not b.net.host: return
+	open_ = on
+	if on:
+		var n := Net.new()
+		n.open_host(b.cfg)
+		n.b = b
+		b.add_child(n)
+		b.net = n
+		get_tree().paused = false
+	else:
+		var n := b.net
+		n.shut()
+		b.net = null
+		n.queue_free()
 func film(l: Array, key: String) -> void:
 	cine = Cine.new()
 	add_child(cine)
@@ -97,19 +121,26 @@ func film(l: Array, key: String) -> void:
 	cine = null
 func host(c: Dictionary) -> void:
 	var n := Net.new()
-	if n.open_host(c) != OK:
-		n.free()
-		hint("The port %d is in use." % Net.PORT)
-		return
+	n.open_host(c)
+	open_ = true
 	battle(c, n)
-func join(ip: String) -> void:
-	hint("Calling %s ..." % ip)
+var calling := false
+func join(ip: String, id := 0, who := "") -> void:  # an address in the own network, or a number on the internet list
+	if calling: return
+	calling = true
+	hint("Joining %s ..." % (who if who != "" else ip))
 	var n := Net.new()
 	add_child(n)
-	var c: Dictionary = await n.open_join(ip)
-	if c.is_empty():
+	var c: Dictionary = {}
+	if ip != "": c = await n.open_join(ip)
+	if c.is_empty() and id > 0 and n.refused == "":
+		n.gone = false
+		c = await n.open_far(id)
+	calling = false
+	if c.is_empty() or b != null or load_ != null:
+		if menu: hint(n.refused + "." if n.refused != "" else "No answer. The lobby may be closed.")
+		n.close()
 		n.queue_free()
-		hint("No answer from %s." % ip)
 		return
 	remove_child(n)
 	battle(c, n)
@@ -155,20 +186,64 @@ func _box(title: String) -> VBoxContainer:
 func stop() -> void:
 	var v := _box("Pause" if b.net == null else "Menu")
 	if b.net == null: get_tree().paused = true
-	var f := Ui.btn("Back to the battle", resume, 22, 360)
+	var f := Ui.btn("Back to the battle", resume, 22, 460)
+	f.icon = Ui.sign_("play")
 	v.add_child(f)
-	v.add_child(Ui.btn("Settings and keys", func() -> void:
+	_people(v)
+	var o := Ui.btn("Settings and keys", func() -> void:
 		pause.queue_free()
 		var w := _box("Settings")
 		w.add_child(Options.new())
 		w.add_child(Ui.btn("Done", func() -> void:
 			pause.queue_free()
-			stop(), 20)), 22))
-	if b.net == null: v.add_child(Ui.btn("Start again", func() -> void:
-		get_tree().paused = false
-		battle(_again()), 22))
-	v.add_child(Ui.btn("Leave the battle", func() -> void: to_menu(), 22))
+			stop(), 20)), 22)
+	o.icon = Ui.sign_("gear")
+	v.add_child(o)
+	if b.net == null:
+		o = Ui.btn("Start again", func() -> void:
+			get_tree().paused = false
+			battle(_again()), 22)
+		o.icon = Ui.sign_("again")
+		v.add_child(o)
+	o = Ui.btn("Leave the battle", func() -> void: to_menu(), 22)
+	o.icon = Ui.sign_("door")
+	v.add_child(o)
 	if not G.testing(): f.grab_focus()
+func _people(v: VBoxContainer) -> void:  # the lobby switch and who is here
+	if b.net and not b.net.host:
+		v.add_child(Ui.lab("You are a guest in this lobby.", 18, Ui.GOLD))
+		return
+	var on := b.net != null
+	var s := Ui.btn("Multiplayer lobby:  %s" % ("ON" if on else "OFF"), func() -> void:
+		lobby(not on)
+		pause.queue_free()
+		stop(), 22)
+	s.name = "Lobby"
+	s.icon = Ui.sign_("people")
+	if on: s.add_theme_stylebox_override("normal", Ui.box(Color(0.06, 0.34, 0.16, 0.9), Color(0.5, 1, 0.6, 0.9), 1))
+	v.add_child(s)
+	if not on:
+		v.add_child(Ui.lab("Turn it on and others can join you.", 16, Color(0.75, 0.88, 1)))
+		return
+	var t := Ui.lab("", 16, Color(0.6, 1, 0.7))
+	var l := VBoxContainer.new()
+	v.add_child(t)
+	v.add_child(l)
+	var was := [""]
+	var show_ := func() -> void:
+		if b == null or b.net == null: return
+		var n := b.net
+		t.text = ("Everybody sees your lobby in the Multiplayer menu." if n.listed else "People in your home network can join.\n" + n.why) + "\n%d of %d people" % [n.people.size() + 1, Net.MAXP + 1]
+		if was[0] == str(n.people.keys()): return
+		was[0] = str(n.people.keys())
+		Ui.wipe(l)
+		for w: int in n.people: l.add_child(Ui.btn("%s     send away" % n.people[w].name, func() -> void: if b and b.net: b.net.kick(w), 16))
+	show_.call()
+	var c := Timer.new()
+	c.wait_time = 0.5
+	c.autostart = true
+	c.timeout.connect(show_)
+	v.add_child(c)
 func _after() -> void:
 	var i := int(last.get("mission", -1))
 	if i >= 0 and b.won == b.my_side and not b.cfg.has("told"):
@@ -188,7 +263,7 @@ func _after() -> void:
 	v.add_child(h)
 	var m := b.me
 	if m: h.add_child(Ui.lab("Defeated %d   Fallen %d   Points %d   Posts %d     " % [m.kills, m.deaths, m.score, m.post_n], 19, Ui.GOLD, true))
-	if b.net == null:
+	if b.net == null or b.net.host:
 		if i >= 0 and b.won == b.my_side and i + 1 < Data.CAMP.size(): h.add_child(Ui.btn("Next mission", func() -> void: mission(i + 1), 22))
 		h.add_child(Ui.btn("Again", func() -> void: battle(_again()), 22))
 	h.add_child(Ui.btn("Main menu", func() -> void: to_menu(), 22))
