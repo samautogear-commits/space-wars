@@ -1,8 +1,8 @@
 // Surface painter: 512x512 tileable layers with colour, relief, roughness and height. Everything is computed; no pictures from elsewhere.
 // Coordinates run 0..64 as in the old painter (tools/Tex.cs), so every surface keeps the measures the buildings were made for.
 using System; using System.IO; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.Threading.Tasks;
-public class SciTex {
-  const int S=512; const float K=64f/S; const int N=14;
+public class SciTex { const string PRE="s",CUTS=",,"; float Glow(int i){return Em!=null?Em[i]:0;}
+  const int S=1024; const float K=64f/S; const int N=14;
   float[] R=new float[S*S],G=new float[S*S],B=new float[S*S],A=new float[S*S],H=new float[S*S],Q=new float[S*S]; float relief=1; Random rnd; int L;
   static int M(int a,int m){return ((a%m)+m)%m;} static float Mf(float a,float m){a%=m;return a<0?a+m:a;}
   static float Hs(int x,int y,int s){uint n=(uint)(x*374761393+y*668265263+s*974634777);n=(n^(n>>13))*1274126177u;n^=n>>16;n*=2246822519u;n^=n>>13;return (n&0xffffff)/16777215f;}
@@ -63,7 +63,7 @@ public class SciTex {
       float n=F(x,y,5,5,s),f=F(x,y,40,2,s+9),st=F2(x,y,40,3,4,s+20);float t=.5f+(p[4]-.5f)*vary+(n-.5f)*.22f+(f-.5f)*.08f;float[] k=Pal(pal,t);float h=.55f+(p[5]>.7f?.12f:0)-(p[5]<.12f?.14f:0),q=rough+(n-.5f)*.25f+(p[6]-.5f)*.12f;
       if(d<gap){Mul(k,.30f);h-=.35f;q=.85f;}else{float rim=Sm(gap+.55f,gap,d);h-=rim*.08f;float chip=Sm(.60f,.74f,F(x,y,22,3,s+31))*rim*wear;Mix(k,0xb9bcc0,chip*.65f);q=Lp(q,.35f,chip);
         float drip=Sm(.56f,.80f,st)*Sm(p[3],0,ly)*wear;Mul(k,1-drip*.34f);float gr=Sm(.52f,.72f,F(x,y,7,4,s+41))*wear;Mul(k,1-gr*.20f);q+=gr*.14f+drip*.1f;
-        float sc=Sm(.93f,.99f,Ri(x,y,9,2,s+51))*wear*Sm(.5f,.7f,F(x,y,4,2,s+52));Mix(k,0xd0d2d4,sc*.35f);
+        float sc=Sm(.68f,.80f,F2(x,y,3,120,3,s+51))*wear*Sm(.5f,.7f,F(x,y,4,2,s+52));Mix(k,0xd0d2d4,sc*.35f);
         if(p[2]>=7&&p[3]>=7){float bx=Math.Min(Math.Abs(dx-1.3f),9),by=Math.Min(Math.Abs(dy-1.3f),9);float r=(float)Math.Sqrt(bx*bx+by*by);if(r<.42f){h+=.10f*(1-r/.42f);Mul(k,.82f);}else if(r<.62f)Mul(k,.7f);}
         if(p[6]>.86f&&p[2]>=6&&p[3]>=6&&dx>1.6f&&dy>1.6f){float v=Mf(ly,1.1f);bool slot=v<.5f;if(slot){h-=.3f;Mul(k,.35f);q=.8f;}else h+=.05f;}
         else if(p[6]<.10f&&p[2]>=7&&p[3]>=7&&dx>2&&dy>2){float e=Math.Min(dx-2,dy-2);if(e<.3f){h-=.2f;Mul(k,.5f);}else h+=.07f;}}
@@ -75,14 +75,14 @@ public class SciTex {
     switch(l){
     case 0:Hull(I(0xa9acae,0xc2c4c4,0xd2d3d1,0xe0e0dc),6,.35f,.16f,.8f,.48f,1000,.55f);relief=1.3f;break;
     case 1:Each(delegate(int i,float x,float y){Put(i,Hx(0x24272b),.1f,.8f);});Bits(420,1.5f,7,I(0x4a4e53,0x6b7076,0x8a8f94,0x5c5a55),1100);relief=1.9f;break;
-    case 2:Each(delegate(int i,float x,float y){float n=F(x,y,4,5,1200),f=F(x,y,50,2,1201);float sc=Sm(.955f,.995f,Ri(x,y,6,2,1202))*Sm(.5f,.62f,F(x,y,5,3,1203)),s2=Sm(.95f,.99f,Ri(x+9,y+31,13,1,1204))*Sm(.52f,.66f,F(x,y,7,3,1205));float dirt=Sm(.50f,.78f,F(x,y,3,5,1206));float[] k=Pal(I(0xd2d2d0,0xe6e6e4,0xf6f6f4),.5f+(n-.5f)*.7f);Mix(k,0x7c7468,dirt*.26f);Mix(k,0x55585c,(sc+s2)*.5f);Put(i,k,.5f+(n-.5f)*.05f+(f-.5f)*.03f-(sc+s2)*.10f,.42f+dirt*.28f+(f-.5f)*.12f+(sc+s2)*.1f);});relief=.7f;break;
+    case 2:Each(delegate(int i,float x,float y){float n=F(x,y,4,5,1200),f=F(x,y,50,2,1201);float sc=Sm(.70f,.80f,F2(x+y*.35f*0,y,2,110,3,1202))*Sm(.5f,.62f,F(x,y,5,3,1203)),s2=Sm(.70f,.80f,F2(x,y,90,3,3,1204))*Sm(.52f,.66f,F(x,y,7,3,1205));float dirt=Sm(.50f,.78f,F(x,y,3,5,1206));float[] k=Pal(I(0xd2d2d0,0xe6e6e4,0xf6f6f4),.5f+(n-.5f)*.7f);Mix(k,0x7c7468,dirt*.26f);Mix(k,0x55585c,(sc+s2)*.5f);Put(i,k,.5f+(n-.5f)*.05f+(f-.5f)*.03f-(sc+s2)*.10f,.42f+dirt*.28f+(f-.5f)*.12f+(sc+s2)*.1f);});relief=.7f;break;
     case 3:Each(delegate(int i,float x,float y){float a=Mf(x,32),b=Mf(y,16);float d=Round(Math.Min(a,32-a),Math.Min(b,16-b),.5f);float n=F(x,y,5,5,1300),f=F(x,y,30,3,1301);float[] k=Pal(I(0x5b6066,0x73787e,0x8b9096),.5f+(n-.5f)*.9f+(f-.5f)*.3f);float h=.5f,q=.48f+(n-.5f)*.35f;if(d<.2f){Mul(k,.35f);h=.15f;q=.9f;}else if(d>1.4f){float u=Mf(x+y,4),v=Mf(x-y,4);int c=((int)(x/2)+(int)(y/2));float cx=Mf(x,2)-1,cy=Mf(y,2)-1;float e=(c&1)==0?Math.Max(Math.Abs(cx+cy)*.7f/.25f,Math.Abs(cx-cy)*.7f/.8f):Math.Max(Math.Abs(cx-cy)*.7f/.25f,Math.Abs(cx+cy)*.7f/.8f);if(e<1){h+=.28f*(1-e*e*.5f);Mul(k,1.16f);q-=.1f;}}
         float w=Sm(.5f,.75f,F(x,y,3,4,1303));Mul(k,1-w*.25f);q+=w*.15f;Put(i,k,h,q);});relief=1.2f;break;
     case 4:Each(delegate(int i,float x,float y){float a=Mf(x,4),b=Mf(y,8);float d=Round(Math.Min(a,4-a),Math.Min(b,8-b),.9f);float n=F(x,y,8,4,1400);if(d>.75f){Put(i,Pal(I(0x07080a,0x14161a),n),.0f,.95f);}else{float[] k=Pal(I(0x4c5056,0x6d7278,0x8d9298),.4f+(n-.5f)+d*.3f);Put(i,k,.6f+.2f*(1-d/.75f),.42f+(n-.5f)*.3f);}});relief=2;break;
     case 5:Panels(16,.3f);Each(delegate(int i,float x,float y){float[] p=Pn[Pi[i]];float lx=x-p[0],ly=y-p[1];float d=Math.Min(Math.Min(lx,p[2]-lx),Math.Min(ly,p[3]-ly));float n=F(x,y,4,6,1500),f=F(x,y,48,2,1501),st=F2(x,y,30,2,4,1502),pit=P(x,y,56,1503);float[] k=Pal(I(0x7d7b76,0x989690,0xb3b0a9),.5f+(n-.5f)*.9f+(p[4]-.5f)*.3f+(f-.5f)*.25f);float h=.5f+(n-.5f)*.12f+(f-.5f)*.05f;float cr=Sm(.965f,.995f,Ri(x,y,4,4,1504))*Sm(.5f,.62f,F(x,y,3,3,1505));Mul(k,1-Sm(.55f,.85f,st)*.3f-cr*.5f);h-=cr*.25f;if(d<.25f){Mul(k,.45f);h-=.3f;}if(pit>.76f){h-=.15f;Mul(k,.8f);}Put(i,k,h,.86f-(n-.5f)*.15f);});relief=1.2f;break;
     case 6:case 12:{bool ship=l==12;Em=new float[S*S];float cw=ship?2:4,ch=ship?4:8;Panels(ship?8:16,.25f);Each(delegate(int i,float x,float y){float[] p=Pn[Pi[i]];int cx=(int)(x/cw),cy=(int)(y/ch);float a=x-cx*cw,b=y-cy*ch;float n=F(x,y,5,4,1600);float lx=x-p[0],ly=y-p[1];float pd=Math.Min(Math.Min(lx,p[2]-lx),Math.Min(ly,p[3]-ly));
         if(ship){float[] k=Pal(I(0x7e8286,0x989c9f,0xb0b3b4),.5f+(p[4]-.5f)*.8f+(n-.5f)*.5f);float h=.5f+(p[5]-.5f)*.35f;if(pd<.14f){Mul(k,.4f);h-=.3f;}bool band=p[6]>.45f;bool win=band&&a>.55f&&a<1.45f&&b>1.3f&&b<2.5f&&Hs(cx,cy,1605)>.35f&&pd>.6f;if(win){float w=Hs(cx,cy,1606);k=w>.25f?new float[]{1,.86f,.62f}:new float[]{.6f,.85f,1};Em[i]=.55f+.45f*Hs(cx,cy,1607);h-=.1f;}Put(i,k,h,win?.2f:.55f+(n-.5f)*.2f);return;}
-        float fr=Math.Min(Math.Min(a,cw-a)-.28f,Math.Min(b-.9f,ch-b-.25f));if(fr>0){float lit=Hs(cx,cy,1602),w=Hs(cx,cy,1603);bool on=lit>.52f;float sh=.6f+.4f*Sm(0,4,b);float[] k=on?(w>.3f?new float[]{1*sh,.82f*sh,.55f*sh}:w>.12f?new float[]{.62f*sh,.86f*sh,1*sh}:new float[]{1*sh,.45f*sh,.75f*sh}):Pal(I(0x0d141c,0x1a2632),n+(b/ch-.5f)*.5f);if(on){Em[i]=(.35f+.65f*Hs(cx,cy,1604))*Sm(0,.3f,fr);if(P(x,y,50,1608)>.62f)Mul(k,.6f);}Put(i,k,.25f,.08f);}
+        float fr=Math.Min(Math.Min(a,cw-a)-.28f,Math.Min(b-.9f,ch-b-.25f));if(fr>0){float lit=Hs(cx,cy,1602),w=Hs(cx,cy,1603);bool on=lit>.52f;float sh=.6f+.4f*Sm(0,4,b);float[] k=on?(w>.3f?new float[]{1*sh,.82f*sh,.55f*sh}:w>.12f?new float[]{.62f*sh,.86f*sh,1*sh}:new float[]{1*sh,.45f*sh,.75f*sh}):Pal(I(0x0d141c,0x1a2632),n+(b/ch-.5f)*.5f);if(on){Em[i]=(.35f+.65f*Hs(cx,cy,1604))*Sm(0,.3f,fr);}Put(i,k,.25f,.08f);}
         else{float[] k=Pal(I(0x4b5058,0x646a72,0x7e848c),.5f+(n-.5f)*.8f+(p[4]-.5f)*.3f);Put(i,k,.6f+(b<.9f?.1f:0),.45f+(n-.5f)*.3f);}});relief=1;break;}
     case 7:Each(delegate(int i,float x,float y){float v=Mf(x+y,16);float e=Math.Min(Math.Abs(v-8),Math.Min(v,16-v));float n=F(x,y,6,5,1700);float wear=Sm(.52f,.64f,F(x,y,9,4,1701)+(n-.5f)*.3f);float[] k=v<8?Hx(0xd9a514):Hx(0x1d1e20);Mul(k,.8f+n*.4f);Mix(k,0x6f7378,wear*.75f);Put(i,k,.5f-wear*.12f,.5f+wear*.1f+(n-.5f)*.2f);});break;
     case 8:Each(delegate(int i,float x,float y){float u=x*1.0f,v=y*1.0f;int row=(int)(y/2);float xx=Mf(x+(row&1)*1,2)-1,yy=Mf(y,2)-1;float d=Math.Max(Math.Abs(xx)*.87f+Math.Abs(yy)*.5f,Math.Abs(yy));float n=F(x,y,5,4,1800);float w=Sm(.95f,.65f,d);float[] k=Pal(I(0x8f8f90,0xb4b4b5,0xd4d4d5),.35f+w*.35f+(n-.5f)*.6f);Put(i,k,.2f+w*.5f,.82f-(n-.5f)*.15f);});relief=.8f;break;
@@ -93,28 +93,30 @@ public class SciTex {
     case 13:Each(delegate(int i,float x,float y){int cx=(int)(x/2),cy=(int)(y/2);float a=Mf(x,2)-1,b=Mf(y,2)-1;bool o=((cx+cy)&3)<2;float w=o?1-a*a:1-b*b;float n=F(x,y,4,4,2300);float[] k=Pal(I(0x17191c,0x26292d,0x383c42),w*.7f+(n-.5f)*.4f);Put(i,k,.3f+w*.3f,.35f+(1-w)*.25f);});relief=.6f;break;
     }}
   static byte By(float v){return (byte)(C(v)*255+.5f);}
-  void Save(byte[] tex,byte[] nrm){int o=L*S*S*4;bool cut=false;
+  // ---- keep one surface: three pictures (colour; normal, roughness, light; height, shade, wear) with all smaller sizes
+  static float Li(float v){return (float)Math.Pow(v,2.2);} static float Ga(float v){return (float)Math.Pow(v,1/2.2);}
+  void Keep(string dir){bool cut=CUTS.IndexOf(","+L+",")>=0;float D=S/512f;
     if(cut){float r=0,g=0,b=0,w=0;for(int i=0;i<S*S;i++)if(A[i]>.6f){r+=R[i];g+=G[i];b+=B[i];w++;}r/=w;g/=w;b/=w;for(int i=0;i<S*S;i++)if(A[i]<.02f){R[i]=r;G[i]=g;B[i]=b;H[i]=.3f;Q[i]=.8f;}}
     float[] so=(float[])H.Clone();Array.Sort(so);float lo=so[S*S/50],hi=so[S*S-1-S*S/50];if(hi-lo<.02f)hi=lo+.02f;
-    for(int y=0;y<S;y++)for(int x=0;x<S;x++){int i=y*S+x;Func<int,int,float> h=delegate(int a,int b){return H[M(b,S)*S+M(a,S)];};float dx=(h(x-1,y)-h(x+1,y))+.5f*(h(x-1,y-1)-h(x+1,y-1)+h(x-1,y+1)-h(x+1,y+1)),dy=(h(x,y-1)-h(x,y+1))+.5f*(h(x-1,y-1)-h(x-1,y+1)+h(x+1,y-1)-h(x+1,y+1));
-      dx*=2.6f*relief;dy*=2.6f*relief;float q=1/(float)Math.Sqrt(dx*dx+dy*dy+1);
-      // what lies deep gets less light from the sky
-      float av=0;for(int k=0;k<8;k++){av+=h(x+(int)(Math.Cos(k*.785)*9),y+(int)(Math.Sin(k*.785)*9));}av/=8;float ao=1-C((av-H[i])*1.5f)*.6f;if(cut)ao=1;
-      tex[o+i*4]=By(R[i]*ao);tex[o+i*4+1]=By(G[i]*ao);tex[o+i*4+2]=By(B[i]*ao);tex[o+i*4+3]=cut?By(A[i]):(byte)255;
-      nrm[o+i*4]=By(dx*q*.5f+.5f);nrm[o+i*4+1]=By(dy*q*.5f+.5f);nrm[o+i*4+2]=By(Q[i]);nrm[o+i*4+3]=Em!=null?By(Em[i]):(byte)0;}}
-  // every smaller size of every surface: light added up as light, leaves keep their fullness far away, rough where the relief is too small to see
-  static float Li(float v){return (float)Math.Pow(v,2.2);} static float Ga(float v){return (float)Math.Pow(v,1/2.2);}
-  static void Mips(string dir,byte[] t,byte[] n){int len=0;for(int s=S;s>=1;s/=2)len+=s*s*4;byte[] T=new byte[N*len],U=new byte[N*len];Parallel.For(0,N,new ParallelOptions{MaxDegreeOfParallelism=Math.Max(1,Environment.ProcessorCount-2)},delegate(int l){
-    bool cut=false;int o=l*len,src=l*S*S*4;float[][] a=new float[8][];for(int k=0;k<8;k++)a[k]=new float[S*S];float cov=0;
-    for(int i=0;i<S*S;i++){float al=t[src+i*4+3]/255f;for(int k=0;k<3;k++)a[k][i]=Li(t[src+i*4+k]/255f)*Math.Max(al,.004f);a[3][i]=al;float nx=n[src+i*4]/127.5f-1,ny=n[src+i*4+1]/127.5f-1;a[4][i]=nx;a[5][i]=ny;a[6][i]=n[src+i*4+2]/255f;a[7][i]=n[src+i*4+3]/255f;if(al>.4f)cov++;}cov/=S*S;
-    for(int s=S;s>=1;s/=2){float gain=1;if(cut&&s<S&&s>=4){float lo=1,hi=6;for(int q=0;q<14;q++){float g=(lo+hi)/2,c=0;for(int i=0;i<s*s;i++)if(a[3][i]*g>.4f)c++;if(c/(s*s)<cov)lo=g;else hi=g;}gain=(lo+hi)/2;}else if(cut&&s<4)gain=2;
-      for(int i=0;i<s*s;i++){float al=Math.Max(a[3][i],.004f);for(int k=0;k<3;k++)T[o+i*4+k]=By(Ga(a[k][i]/al));T[o+i*4+3]=cut?By(a[3][i]*gain):(byte)255;float nx=a[4][i],ny=a[5][i];U[o+i*4]=By(nx*.5f+.5f);U[o+i*4+1]=By(ny*.5f+.5f);U[o+i*4+2]=By(a[6][i]);U[o+i*4+3]=By(a[7][i]);}
-      o+=s*s*4;int h=s/2;if(h<1)break;for(int k=0;k<8;k++){float[] b=new float[h*h];for(int y=0;y<h;y++)for(int x=0;x<h;x++)b[y*h+x]=(a[k][(y*2)*s+x*2]+a[k][(y*2)*s+x*2+1]+a[k][(y*2+1)*s+x*2]+a[k][(y*2+1)*s+x*2+1])/4;a[k]=b;}}});
-    File.WriteAllBytes(dir+"/tex.mip",T);File.WriteAllBytes(dir+"/nrm.mip",U);}
-  // four soft patterns in one small picture: clouds, cells, bumps, cracks
-  static void Noise(string dir){int s=256;float[][] a=new float[4][];for(int k=0;k<4;k++)a[k]=new float[s*s];Parallel.For(0,s,delegate(int y){for(int x=0;x<s;x++){float u=(x+.5f)/4,v=(y+.5f)/4;int i=y*s+x;a[0][i]=F(u,v,4,6,901);float id,m,m2,m3;V(u,v,8,902,1,out id,out m);V(u,v,16,905,1,out id,out m2);V(u,v,32,908,1,out id,out m3);a[1][i]=1-(m*.6f+m2*.28f+m3*.14f);a[2][i]=F(u,v,16,3,911);a[3][i]=Ri(u,v,5,5,921);}});
-    using(Bitmap b=new Bitmap(s,s,PixelFormat.Format32bppArgb)){for(int k=0;k<4;k++){float[] q=(float[])a[k].Clone();Array.Sort(q);float lo=q[s*s/200],hi=q[s*s-1-s*s/200];for(int i=0;i<s*s;i++)a[k][i]=C((a[k][i]-lo)/(hi-lo));}for(int i=0;i<s*s;i++)b.SetPixel(i%s,i/s,Color.FromArgb(By(a[3][i]),By(a[0][i]),By(a[1][i]),By(a[2][i])));b.Save(dir+"/noise.png");}}
-  public static void Go(string dir,string only){byte[] t=new byte[N*S*S*4],n=new byte[N*S*S*4];int[] ls;if(only==""){ls=new int[N];for(int i=0;i<N;i++)ls[i]=i;}else{ls=Array.ConvertAll(only.Split(','),int.Parse);if(File.Exists(dir+"/tex.raw")){t=File.ReadAllBytes(dir+"/tex.raw");n=File.ReadAllBytes(dir+"/nrm.raw");}}
-    Parallel.ForEach(ls,new ParallelOptions{MaxDegreeOfParallelism=Math.Max(1,Environment.ProcessorCount-2)},delegate(int l){SciTex p=new SciTex();p.Run(l);p.Save(t,n);});File.WriteAllBytes(dir+"/tex.raw",t);File.WriteAllBytes(dir+"/nrm.raw",n);Mips(dir,t,n);
-    int z=200;using(Bitmap b=new Bitmap(7*(z+4),2*(z+4)))using(Graphics g=Graphics.FromImage(b)){g.Clear(Color.Magenta);for(int l=0;l<N;l++)using(Bitmap c=new Bitmap(S,S,PixelFormat.Format32bppArgb)){BitmapData d=c.LockBits(new Rectangle(0,0,S,S),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);byte[] q=new byte[S*S*4];for(int i=0;i<S*S;i++){int o=(l*S*S+i)*4;q[i*4]=t[o+2];q[i*4+1]=t[o+1];q[i*4+2]=t[o];q[i*4+3]=t[o+3];}System.Runtime.InteropServices.Marshal.Copy(q,0,d.Scan0,q.Length);c.UnlockBits(d);g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;g.DrawImage(c,(l%7)*(z+4),(l/7)*(z+4),z,z);g.DrawString(""+l,new Font("Arial",13),Brushes.Yellow,(l%7)*(z+4),(l/7)*(z+4));}b.Save(dir+"/sheet2.png");}Console.WriteLine("surfaces painted: "+ls.Length);}
+    // the finest grain, which the old small pictures could not hold
+    if(!cut)for(int y=0;y<S;y++)for(int x=0;x<S;x++){int i=y*S+x;float u=(x+.5f)*K,v=(y+.5f)*K;float g=(P(u,v,128,7001+L)-.5f)*.6f+(P(u,v,256,7101+L)-.5f)*.4f;H[i]+=g*(hi-lo)*.085f;float m=1+g*.16f;R[i]*=m;G[i]*=m;B[i]*=m;Q[i]=C(Q[i]+g*.10f);}
+    float[][] a=new float[11][];for(int k=0;k<11;k++)a[k]=new float[S*S];float cov=0;
+    // wide middle of the height, for shade in the deep and wear on what stands out
+    float[] wide=Blur(H,(int)(7*D)),near=Blur(H,(int)(2*D));
+    for(int y=0;y<S;y++)for(int x=0;x<S;x++){int i=y*S+x,l=M(x-1,S),r=M(x+1,S),t=M(y-1,S)*S,d=M(y+1,S)*S,c=y*S;
+      float dx=H[c+l]-H[c+r]+.5f*(H[t+l]-H[t+r]+H[d+l]-H[d+r]),dy=H[t+x]-H[d+x]+.5f*(H[t+l]-H[d+l]+H[t+r]-H[d+r]);dx*=2.6f*relief*D;dy*=2.6f*relief*D;float q=1/(float)Math.Sqrt(dx*dx+dy*dy+1);
+      float ao=cut?1:1-C((wide[i]-H[i])*2.4f+(near[i]-H[i])*1.6f)*.75f;float part=1-(1-ao)*.35f; // most of the shade is left to the light, not painted on
+      float al=cut?A[i]:1;for(int k=0;k<3;k++)a[k][i]=Li(C((k==0?R[i]:k==1?G[i]:B[i])*part))*Math.Max(al,.004f);a[3][i]=al;a[4][i]=dx*q;a[5][i]=dy*q;a[6][i]=C(Q[i])*C(Q[i]);a[7][i]=Glow(i);a[8][i]=C((H[i]-lo)/(hi-lo));a[9][i]=ao;a[10][i]=C(.5f+(H[i]-wide[i])*2.2f/(hi-lo+.15f)*.5f);if(al>.4f)cov++;}
+    cov/=S*S;using(BinaryWriter wt=new BinaryWriter(File.Create(dir+"/"+PRE+L+".tex")),wn=new BinaryWriter(File.Create(dir+"/"+PRE+L+".nrm")),wh=new BinaryWriter(File.Create(dir+"/"+PRE+L+".hgt")))
+    for(int s=S;s>=1;s/=2){float gain=1;if(cut&&s<S&&s>=4){float l2=1,h2=6;for(int q=0;q<14;q++){float g=(l2+h2)/2,c=0;for(int i=0;i<s*s;i++)if(a[3][i]*g>.4f)c++;if(c/(s*s)<cov)l2=g;else h2=g;}gain=(l2+h2)/2;}else if(cut&&s<4)gain=2;
+      byte[] T=new byte[s*s*4],U=new byte[s*s*4],W=new byte[s*s*4];
+      for(int i=0;i<s*s;i++){float al=Math.Max(a[3][i],.004f);for(int k=0;k<3;k++)T[i*4+k]=By(Ga(a[k][i]/al));T[i*4+3]=cut?By(a[3][i]*gain):(byte)255;float nx=a[4][i],ny=a[5][i];U[i*4]=By(nx*.5f+.5f);U[i*4+1]=By(ny*.5f+.5f);U[i*4+2]=By((float)Math.Sqrt(C(a[6][i])));U[i*4+3]=By(a[7][i]);W[i*4]=By(a[8][i]);W[i*4+1]=By(a[9][i]);W[i*4+2]=By(a[10][i]);W[i*4+3]=255;}
+      wt.Write(T);wn.Write(U);wh.Write(W);int h=s/2;if(h<1)break;
+      // where small bumps vanish in the distance the surface turns rougher, so it does not glitter
+      float[] vr=new float[h*h];for(int y=0;y<h;y++)for(int x=0;x<h;x++){float mx=0,my=0,m2=0;for(int j=0;j<4;j++){int i=(y*2+j/2)*s+x*2+j%2;mx+=a[4][i];my+=a[5][i];m2+=a[4][i]*a[4][i]+a[5][i]*a[5][i];}mx/=4;my/=4;vr[y*h+x]=Math.Max(0,m2/4-mx*mx-my*my);}
+      for(int k=0;k<11;k++){float[] b=new float[h*h];for(int y=0;y<h;y++)for(int x=0;x<h;x++)b[y*h+x]=(a[k][(y*2)*s+x*2]+a[k][(y*2)*s+x*2+1]+a[k][(y*2+1)*s+x*2]+a[k][(y*2+1)*s+x*2+1])/4;a[k]=b;}
+      for(int i=0;i<h*h;i++)a[6][i]=C(a[6][i]+Math.Min(vr[i]*.5f,.18f));}}
+  static float[] Blur(float[] s,int r){float[] t=new float[S*S],o=new float[S*S];for(int z=0;z<2;z++){for(int y=0;y<S;y++){float u=0;for(int x=-r;x<=r;x++)u+=s[y*S+M(x,S)];for(int x=0;x<S;x++){t[y*S+x]=u/(2*r+1);u+=s[y*S+M(x+r+1,S)]-s[y*S+M(x-r,S)];}}for(int x=0;x<S;x++){float u=0;for(int y=-r;y<=r;y++)u+=t[M(y,S)*S+x];for(int y=0;y<S;y++){o[y*S+x]=u/(2*r+1);u+=t[M(y+r+1,S)*S+x]-t[M(y-r,S)*S+x];}}s=o;if(z==0)o=new float[S*S];}return s;}
+  public static void Go(string dir,string only){int[] ls=Array.ConvertAll(only.Split(','),int.Parse);
+    Parallel.ForEach(ls,new ParallelOptions{MaxDegreeOfParallelism=5},delegate(int l){SciTex p=new SciTex();p.Run(l);p.Keep(dir);});Console.WriteLine("surfaces painted: "+ls.Length);}
 }

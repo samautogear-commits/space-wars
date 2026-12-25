@@ -481,11 +481,14 @@ func fits(what: String, p: Vector3, face: float) -> bool:  # is there room for t
 	return b.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 func drop_big(what: String, side: int, at: Vector3, face: float) -> Vector3:
 	var on := Basis(Vector3.UP, face) * Vector3.FORWARD
+	var spare := Vector3.INF
 	for i in 90:  # further and further out, more to the front than to the back
 		var r := 8.0 + i * 0.4
 		var q := at + Vector3(randf_range(-r, r), 0, randf_range(-r, r)) + on * r * 0.6
 		var c := b.map.cell(q)
 		if b.map.walk[c] != 1: continue
 		var p := b.map.mid(c) + Vector3.UP * 0.1
-		if not b.near_any(p, 1.2) and fits(what, p, face): return p
-	return drop(side, at, 14.0)
+		if not b.near_any(p, 1.2) and fits(what, p, face):
+			if range(1, 4).all(func(k: int) -> bool: return fits(what, Vector3(p.x, maxf(p.y, b.map.gy(p.x + on.x * k * 3.0, p.z + on.z * k * 3.0)), p.z) + on * k * 3.0, face)): return p  # and free for the first steps
+			if spare == Vector3.INF: spare = p
+	return spare if spare != Vector3.INF else drop(side, at, 14.0)

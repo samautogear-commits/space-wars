@@ -1,11 +1,14 @@
 class_name Post extends CompositorEffect
 # The last touch on every picture: sharpness, soft dark corners, shadows where things touch, light shafts, heat, water before the eyes, blur while turning.
-var on := {"sharp": 0.45, "vig": 0.32, "touch": 1.0, "blur": 0.0, "shaft": 0.42}
+var on := {"lens": 0.0, "halo": 0.0, "sharp": 0.45, "vig": 0.32, "touch": 1.0, "blur": 0.0, "shaft": 0.42}
 var under := 0.0
 var hurt := 0.0
 var sun_v := Vector4.ZERO  # world direction, strength
 var sun_c := Color.WHITE
 var grade := Vector4(0.10, 0.7, 0.6, 1.0)
+var lo := Vector3(0.90, 0.99, 1.14)
+var hi := Vector3(1.06, 1.0, 0.92)
+var was := 0.0
 var spots: Array = []  # [world place, radius, strength, dies at, born at]; strength below 0: a shock wave
 func ring(p: Vector3, r: float, t: float) -> void:  # a shock wave that bends the light
 	var now := Time.get_ticks_msec() * 0.001
@@ -40,7 +43,7 @@ func _make() -> void:
 	s.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	smp = rd.sampler_create(s)
 	smn = rd.sampler_create(RDSamplerState.new())
-	ubo = rd.uniform_buffer_create(592)
+	ubo = rd.uniform_buffer_create(640)
 	ok = pipe.is_valid()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_PREDELETE and rd:
@@ -64,17 +67,19 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	if sz.x < 8 or sz.y < 8: return
 	var sd := data.get_render_scene_data()
 	var cam := sd.get_cam_transform()
-	var pr := Projection(Vector4(1, 0, 0, 0), Vector4(0, -1, 0, 0), Vector4(0, 0, 0.5, 0), Vector4(0, 0, 0.5, 1)) * Projection(Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, -1, 0), Vector4(0, 0, 0, 1)) * sd.get_cam_projection()  # y down, near 1, far 0, as the depth is stored
+	var pr := Projection(Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, 0.5, 0), Vector4(0, 0, 0.5, 1)) * Projection(Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, -1, 0), Vector4(0, 0, 0, 1)) * sd.get_cam_projection()  # y down, near 1, far 0, as the depth is stored
 	var now := Time.get_ticks_msec() * 0.001
 	var a := PackedFloat32Array()
 	_m(a, pr.inverse())
 	_m(a, pr)
 	_m(a, lastp * Projection(last.affine_inverse() * cam))
 	var jump := last.origin.distance_to(cam.origin) > 6.0
+	var sp := clampf(0.0167 / maxf(now - was, 0.001), 0.1, 1.5)  # the same blur at every speed of the machine
+	was = now
 	last = cam
 	lastp = pr
 	var sv := cam.basis.inverse() * Vector3(sun_v.x, sun_v.y, sun_v.z)
-	a.append_array([sz.x, sz.y, 0, fmod(now, 1000.0), on.sharp, on.vig, on.touch, 0.0 if jump else on.blur, on.shaft * sun_v.w, under, hurt, 0, sv.x, sv.y, sv.z, sun_v.w, sun_c.r, sun_c.g, sun_c.b, 1, grade.x, grade.y, grade.z, grade.w])
+	a.append_array([sz.x, sz.y, 0, fmod(now, 1000.0), on.sharp, on.vig, on.touch, 0.0 if jump else on.blur * sp, on.shaft * sun_v.w, under, hurt, 0, sv.x, sv.y, sv.z, sun_v.w, sun_c.r, sun_c.g, sun_c.b, 1, grade.x, grade.y, grade.z, grade.w])
 	var h1 := PackedFloat32Array()
 	var h2 := PackedFloat32Array()
 	for s: Array in spots:
@@ -91,6 +96,7 @@ func _render_callback(_t: int, data: RenderData) -> void:
 	h2.resize(32)
 	a.append_array(h1)
 	a.append_array(h2)
+	a.append_array([on.lens, on.halo, on.lens, 0, lo.x, lo.y, lo.z, 0, hi.x, hi.y, hi.z, 0])
 	var by := a.to_byte_array()
 	rd.buffer_update(ubo, 0, by.size(), by)
 	if not bf.has_texture(&"wars", &"copy"):

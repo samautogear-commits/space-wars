@@ -26,6 +26,7 @@ static func gun(kind: String, side: int, glow := Color.WHITE, far := false) -> N
 			n.add_child(b)
 	return n
 static func tube_z(g: Geo, p: Vector3, z0: float, z1: float, r: float, sides := 12, r2 := -1.0) -> void:
+	sides = maxi(sides, 16) if g.tiny else sides
 	g.tube([[p + Vector3(0, 0, z0), r, r], [p + Vector3(0, 0, z1), r if r2 < 0 else r2, r if r2 < 0 else r2]], sides)
 static func beam(len: float, r: float, c: Color) -> ArrayMesh:  # a bar of light along -z
 	var g := Geo.new()
@@ -35,6 +36,7 @@ static func beam(len: float, r: float, c: Color) -> ArrayMesh:  # a bar of light
 static func _gun(kind: String, side: int, gl: Color) -> Array:
 	var g := Geo.new()
 	g.solid = false
+	g.tiny = true
 	var bx := func(p: Vector3, s: Vector3, rx := 0.0) -> void: g.box(p, s, Basis(Vector3.RIGHT, rx), true)
 	var body := func() -> void: g.set_mat(G.CARBON, Color(1.5, 1.5, 1.6), 0, 0.25)
 	var shell := func() -> void: g.set_mat(G.ARMOR, Color(0.75, 0.76, 0.76) if side == 0 else Color(0.20, 0.20, 0.22), 0, 0.4)
@@ -173,6 +175,34 @@ static func _gun(kind: String, side: int, gl: Color) -> Array:
 			lamp.call(1.8)
 			for s: float in [-1.0, 1.0]: bx.call(Vector3(s * 0.0195, 0.052, -0.06), Vector3(0.002, 0.010, 0.10))
 			mz = Vector3(0, 0.048, -0.27)
+	# the small things that make it a tool: guard, trigger, rail, screws, slits, muzzle, cable
+	var q: Array = {"rifle": [0.028, 0.004, -0.25, 0.103, -0.27, 0.05, 0.050, 0.0235, -0.61], "smg": [0.029, 0.01, -0.18, 0.096, -0.16, 0.03, 0.052, 0.0205, -0.40], "lmg": [0.045, 0.0, -0.30, 0.145, -0.24, 0.04, 0.055, 0.0305, -0.80], "rotary": [0.065, -0.02, -0.21, 0.165, -0.11, 0.08, 0.040, 0.0, 0.0], "sniper": [0.025, 0.012, -0.31, 0.086, -0.32, 0.06, 0.050, 0.0245, -1.03], "pistol": [0.019, 0.028, -0.15, 0.088, -0.13, 0.03, 0.048, 0.0185, -0.24]}[kind]
+	metal.call()
+	bx.call(Vector3(0, -0.018, -0.032), Vector3(0.007, 0.028, 0.008), -0.25)
+	body.call()
+	bx.call(Vector3(0, -0.044, -0.045), Vector3(0.010, 0.005, 0.060))
+	bx.call(Vector3(0, -0.022, -0.075), Vector3(0.010, 0.046, 0.005), 0.2)
+	for i in 5: bx.call(Vector3(0, -0.010 - i * 0.017, 0.030 + i * 0.0045), Vector3(0.037, 0.006, 0.012), 0.28)
+	var z: float = q[4]
+	while z < q[5]:  # teeth of the rail
+		bx.call(Vector3(0, q[3], z), Vector3(0.022, 0.0075, 0.0085))
+		z += 0.0165
+	for s: float in [-1.0, 1.0]:
+		metal.call()
+		for y: float in [q[1] + 0.012, q[6] + 0.024]:
+			for x: float in [0.035, q[2] * 0.45, q[2] + 0.02]: g.tube([[Vector3(s * (q[0] - 0.002), y, x), 0.0050, 0.0050], [Vector3(s * (q[0] + 0.0018), y, x), 0.0040, 0.0040]], 6)
+		body.call()
+		for i in 4: bx.call(Vector3(s * q[0], q[6] - 0.020, q[2] + 0.055 + i * 0.013), Vector3(0.0035, 0.018, 0.0075), -0.35)
+		shell.call()
+		bx.call(Vector3(s * q[0], q[6] - 0.004, q[2] * 0.30), Vector3(0.006, 0.030, 0.075))
+	if q[7] > 0.0:
+		body.call()
+		for i in 3: tube_z(g, Vector3(0, q[6], 0), q[8] - i * 0.013, q[8] - 0.0065 - i * 0.013, q[7] + 0.0016)
+		g.set_mat(G.CARBON, Color(0.05, 0.05, 0.05), 0, 0.2)
+		tube_z(g, Vector3(0, q[6], 0), mz.z + 0.030, mz.z + 0.0185, q[7] * 0.62)
+	if kind in ["rifle", "lmg", "sniper"]:
+		g.set_mat(G.CARBON, Color(0.7, 0.7, 0.72), 0, 0.1)
+		g.tube([[Vector3(0.026, 0.0, -0.04), 0.004, 0.004], [Vector3(0.036, -0.012, -0.12), 0.004, 0.004], [Vector3(0.030, 0.0, -0.22), 0.004, 0.004], [Vector3(0.022, 0.03, -0.27), 0.004, 0.004]], 8)
 	return [g.mesh(), fore, mz, sight]
 # which weapons a fighter holds, and how
 static func outfit(weapon: String, side: int, hero := "") -> Array:

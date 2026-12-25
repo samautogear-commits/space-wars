@@ -19,6 +19,9 @@ const ACTS := {
 static var tex: Texture2DArray
 static var nrm: Texture2DArray
 static var noi: Texture2D
+static var hgt: Texture2DArray
+static var n3: Texture3D
+static func glob(k: String, v: Variant) -> void: RenderingServer.global_shader_parameter_set(k, v)
 static var mats := {}
 static func testing() -> bool: return qa != ""
 static func hold_mouse(on: bool) -> void:  # the only place that may catch the mouse.  A test never does: it would drag the mouse of whoever sits here
@@ -29,6 +32,9 @@ static func load_all() -> void:
 		if FileAccess.file_exists(a[0]):
 			var d: Variant = FileAccess.open(a[0], FileAccess.READ).get_var()
 			if d is Dictionary: (a[1] as Dictionary).merge(d, true)
+	if int(cfg.get("look_v", 0)) < 110:  # the new picture: start from the chosen quality, old single switches no longer fit
+		for k: String in Look.KEYS: cfg.erase(k)
+		cfg.look_v = 110
 	bind_keys()
 static func save_all() -> void:
 	for a: Array in [["user://settings.save", cfg], ["user://progress.save", prog]]:
@@ -72,7 +78,8 @@ static func arr(f: String) -> Texture2DArray:
 	var d := h.get_buffer(h.get_length() - 4).decompress(n, FileAccess.COMPRESSION_ZSTD)
 	var one := n / 38
 	var ims: Array[Image] = []
-	for i in 38: ims.append(Image.create_from_data(512, 512, true, Image.FORMAT_BPTC_RGBA, d.slice(i * one, i * one + one)))
+	var small := Look.v("tex") == 0  # the largest size stays on the disk
+	for i in 38: ims.append(Image.create_from_data(512 if small else 1024, 512 if small else 1024, true, Image.FORMAT_BPTC_RGBA, d.slice(i * one + (1048576 if small else 0), i * one + one)))
 	var t := Texture2DArray.new()
 	t.create_from_images(ims)
 	return t
@@ -80,6 +87,32 @@ static func load_art() -> void:
 	if DisplayServer.get_name() != "headless":
 		tex = arr("surf.bin")
 		nrm = arr("surfn.bin")
+		hgt = arr("surfh.bin")
+		var f := FastNoiseLite.new()  # the inside of the clouds: soft swells and round heads
+		f.noise_type = FastNoiseLite.TYPE_PERLIN
+		f.frequency = 0.05
+		f.fractal_octaves = 4
+		var soft := f.get_seamless_image_3d(64, 64, 64, false)
+		f.noise_type = FastNoiseLite.TYPE_CELLULAR
+		f.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+		f.frequency = 0.07
+		f.fractal_octaves = 3
+		var heads := f.get_seamless_image_3d(64, 64, 64, true)
+		var both: Array[Image] = []
+		for i in 64:
+			(soft[i] as Image).convert(Image.FORMAT_L8)
+			(heads[i] as Image).convert(Image.FORMAT_L8)
+			var a := (soft[i] as Image).get_data()
+			var c := (heads[i] as Image).get_data()
+			var o := PackedByteArray()
+			o.resize(8192)
+			for j in 4096:
+				o[j * 2] = a[j]
+				o[j * 2 + 1] = c[j]
+			both.append(Image.create_from_data(64, 64, false, Image.FORMAT_RG8, o))
+		var t3 := ImageTexture3D.new()
+		t3.create(Image.FORMAT_RG8, 64, 64, 64, false, both)
+		n3 = t3
 	var im := Image.new()
 	im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://baked/noise.dat"))
 	im.generate_mipmaps()
@@ -90,6 +123,7 @@ static func mat(n: String, own := false) -> ShaderMaterial:
 	m.shader = load("res://shaders/%s.gdshader" % n)
 	m.set_shader_parameter("tex", tex)
 	m.set_shader_parameter("nrm", nrm)
+	m.set_shader_parameter("hgt", hgt)
 	m.set_shader_parameter("noi", noi)
 	if not own: mats[n] = m
 	return m

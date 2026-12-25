@@ -97,6 +97,10 @@ func global(n: Node3D) -> Vector3: return n.global_position
 func _view(dt: float, s: Soldier, cam: Camera3D) -> void:
 	var want := 1.0
 	var aimed := s.btn & Soldier.AIM != 0 and not s.blade() and s.roll_t <= 0
+	if Look.cam and Look.v("dof") > 0:  # what is close goes soft while aiming
+		Look.cam.dof_blur_near_enabled = aimed
+		Look.cam.dof_blur_near_distance = 1.3
+		Look.cam.dof_blur_near_transition = 0.8
 	if s.veh: want = float(s.veh.d.zoom) if s.btn & Soldier.AIM else 1.0
 	elif aimed: want = float(s.g().get("zoom", 1.3)) * (1.35 if "scope" in s.mods else 1.0)
 	zoom = lerpf(zoom, want, 1.0 - exp(-dt * 14.0))

@@ -1,5 +1,5 @@
 SPACE WARS - Battle for the Helion Reach
-version 1.0.1
+version 1.1.0
 
 START
 Double click "Space Wars" on the desktop. Or SpaceWars.exe in this folder.
@@ -37,3 +37,6 @@ GOOD TO KNOW
 You earn battle points in a fight. They buy heroes, tanks and starfighters.
 Levels open new weapons, attachments, cards and colours. Nothing costs money.
 If the game is slow: Settings, Picture, Quality.
+Low, Medium and High are made for speed. Ultra needs a strong graphics card.
+Cinematic is for pictures and very strong graphics cards.
+Every effect has its own switch: Settings, Details.

@@ -80,6 +80,40 @@ func t_men() -> void:
 		for r: Rig in rs: r.tick(0.016)
 		await get_tree().process_frame
 	await shot("men_c")
+func t_cars() -> void:  # every vehicle and every gun from near by
+	var c := stage()
+	var i := 0
+	for k: String in ["tank", "speeder", "strider", "fighter", "interceptor", "bomber", "carrier", "colossus"]:
+		if not Data.VEH.has(k): continue
+		for s in 2:
+			var v := Vehicle.new()
+			v.kind = k
+			v.side = s
+			v.d = Data.VEH[k]
+			v.k = v.d.k
+			v.body = Node3D.new()
+			v.add_child(v.body)
+			v._shape()
+			v.set_physics_process(false)
+			add_child(v)
+			v.position = Vector3(-7.0 + 14.0 * s, 0.2, -i * 60)
+			v.rotation.y = 2.5
+		var far := 26.0 if k in ["strider", "colossus"] else 17.0
+		c.look_at_from_position(Vector3(0, far * 0.34, far - i * 60), Vector3(0, far * 0.09, -i * 60))
+		await wait(0.4)
+		await shot("car_" + k)
+		i += 1
+	var j := 0
+	for k: String in ["rifle", "smg", "lmg", "rotary", "sniper", "pistol"]:
+		for s in 2:
+			var n := Kit.gun(k, s, G.BOLT[s])
+			add_child(n)
+			n.position = Vector3(-0.75 + 1.5 * s, 1.75 - j * 0.27, 12)
+			n.rotation = Vector3(0, PI * 0.5 + 0.25, 0)
+		j += 1
+	c.look_at_from_position(Vector3(0, 1.15, 14.6), Vector3(0, 1.05, 12))
+	await wait(0.4)
+	await shot("car_guns")
 func t_heroes() -> void:
 	var c := stage()
 	var ks: Array = Data.HEROES.keys()
@@ -175,7 +209,7 @@ func tour(l: Array) -> void:  # every place from above and from the ground
 		var b := await fight(m, "stars" if m == "space" else "supremacy" if m not in ["cruiser"] else "tdm", 12, {"watch": true})
 		b.pilot.free = true
 		b.hud.hide_ = true
-		var v: Array = {"cruiser": [Vector3(3, 3.2, 14), Vector3(0, 1.5, 0), Vector3(-50, 3, 8), Vector3(-66, 1.5, -4)], "yard": [Vector3(70, 60, 120), Vector3(0, 0, 0), Vector3(6, 3, 44), Vector3(0, 4, 0)], "space": [Vector3(60, 60, 620), Vector3(0, 0, 780), Vector3(-90, 50, -500), Vector3(40, 0, -780)]}.get(m, [Vector3(60, 48, 112), Vector3(0, 0, 0), Vector3(14, 3.5, 26), Vector3(-4, 3.5, 0)])
+		var v: Array = {"frost": [Vector3(70, 34, 110), Vector3(0, 4, 0), Vector3(8, 2.4, 40), Vector3(0, 4, 0)], "cruiser": [Vector3(3, 3.2, 14), Vector3(0, 1.5, 0), Vector3(-50, 3, 8), Vector3(-66, 1.5, -4)], "yard": [Vector3(70, 60, 120), Vector3(0, 0, 0), Vector3(6, 3, 44), Vector3(0, 4, 0)], "space": [Vector3(60, 60, 620), Vector3(0, 0, 780), Vector3(-90, 50, -500), Vector3(40, 0, -780)]}.get(m, [Vector3(60, 48, 112), Vector3(0, 0, 0), Vector3(14, 3.5, 26), Vector3(-4, 3.5, 0)])
 		if not b.map.inside:
 			for i: int in [2]: v[i].y += b.map.gy(v[i].x, v[i].z)
 		await wait(3.0)
@@ -187,6 +221,7 @@ func tour(l: Array) -> void:  # every place from above and from the ground
 		await shot(m + "_2")
 		b.queue_free()
 		await wait(0.2)
+func t_toura() -> void: await tour(["frost"])
 func t_tour1() -> void: await tour(["jungle", "desert", "lava"])
 func t_tour2() -> void: await tour(["city", "coast", "temple"])
 func t_tour3() -> void: await tour(["cruiser", "yard", "space"])
@@ -830,5 +865,131 @@ func _speed(sets: Array, map := "jungle") -> void:
 		var vp := get_viewport()
 		print("INFO speed %s %s window %s scale %.2f fps %.1f gpu %.1f ms" % [map, Look.SETS[q], str(DisplayServer.window_get_size()), vp.scaling_3d_scale, (Engine.get_frames_drawn() - f0) * 1000.0 / (Time.get_ticks_msec() - t0), RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())])
 		await shot("speed_%d" % q)
-func t_speeds() -> void: await _speed([0, 1, 2, 3, 4])
+func _cost(map: String) -> void:  # what every part of the picture costs, one after the other
+	Look.preset(2)
+	var b := await fight(map, "supremacy", 12, {"watch": true})
+	b.pilot.free = true
+	b.hud.hide_ = true
+	G.cfg.dyn = 0
+	b.cam.look_at_from_position(Vector3(14, 3.5 + b.map.gy(14, 26), 26), Vector3(-4, 3.5, 0))
+	var vp := get_viewport()
+	var ms := func() -> float:
+		await wait(0.35)
+		var t := 0.0
+		for i in 25:
+			await get_tree().process_frame
+			t += RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+		return t / 25
+	Look.apply(vp, b.map.env, b.map.sun)
+	if DisplayServer.window_get_size().x > 2000:
+		vp.scaling_3d_scale = 0.6
+	await wait(1.5)
+	var o := "all %.1f  " % await ms.call()
+	var plants: Array = b.map.find_children("*", "MultiMeshInstance3D", true, false)
+	for k: String in ["aa", "glow", "eye", "lens", "touch", "ao", "mist", "shad", "mirror"]:
+		var w := Look.v(k)
+		G.cfg[k] = 0
+		Look.apply(vp, b.map.env, b.map.sun)
+		o += "-%s %.1f  " % [k, await ms.call()]
+		G.cfg[k] = w
+	Look.apply(vp, b.map.env, b.map.sun)
+	vp.scaling_3d_scale = 0.3
+	o += "tiny %.1f  " % await ms.call()
+	b.map.env.background_mode = Environment.BG_COLOR
+	o += "tiny no sky %.1f  " % await ms.call()
+	b.map.env.background_mode = Environment.BG_SKY
+	vp.scaling_3d_scale = 0.6
+	if b.map.patch:
+		b.map.patch.scale = Vector3.ZERO
+		o += "-raised %.1f  " % await ms.call()
+		b.map.patch.scale = Vector3.ONE
+	for p: Node3D in plants: p.visible = false
+	o += "-plants %.1f  " % await ms.call()
+	for p: Node3D in plants: p.visible = true
+	if b.map.sky:
+		b.map.sky.set_shader_parameter("vol", 0.0)
+		o += "-clouds %.1f  " % await ms.call()
+		b.map.sky.set_shader_parameter("vol", 1.0)
+	var pr: Array = b.map.find_children("*", "ReflectionProbe", true, false)
+	for p: Node3D in pr: p.visible = false
+	o += "-probes %.1f  " % await ms.call()
+	var kinds := {}
+	var stack: Array = [b.map]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		stack.append_array(nd.get_children())
+		if nd is MeshInstance3D and nd.material_override is ShaderMaterial and nd.visible:
+			var kn: String = (nd.material_override as ShaderMaterial).shader.resource_path.get_file()
+			if not kinds.has(kn): kinds[kn] = []
+			kinds[kn].append(nd)
+	for kn: String in kinds:
+		var tri := 0
+		for nd: MeshInstance3D in kinds[kn]:
+			for q in nd.mesh.get_surface_count(): tri += nd.mesh.surface_get_array_index_len(q) / 3 if nd.mesh is ArrayMesh else 0
+			nd.visible = false
+		o += "\n   -%s (%d pieces, %dk corners) %.1f " % [kn, kinds[kn].size(), tri / 1000, await ms.call()]
+		for nd: MeshInstance3D in kinds[kn]: nd.visible = true
+	for nd: Array in kinds.values(): for z: MeshInstance3D in nd: z.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o += "-map shadows %.1f prims %dk " % [await ms.call(), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+	b.cam.compositor = null
+	o += "-post %.1f  " % await ms.call()
+	b.map.visible = false
+	o += "-map %.1f" % await ms.call()
+	print("INFO cost %s %s" % [map, o])
+	await shot("cost_" + map)
+func t_costa() -> void: await _cost("jungle")
+func t_costb() -> void: await _cost("coast")
+func t_speeds() -> void: await _speed([0, 1, 2])
+func t_speedu() -> void: await _speed([3, 4])
 func t_speedw() -> void: await _speed([2, 1])
+func t_strip() -> void:  # which effect draws the light strip at the edge of the screen
+	var b := await fight("frost", "supremacy", 2, {"watch": true})
+	b.pilot.free = true
+	b.hud.hide_ = true
+	b.cam.look_at_from_position(Vector3(8, 2.4 + b.map.gy(8, 40), 40), Vector3(0, 4, 0))
+	for k: String in ["touch", "mist"]:
+		var w := Look.v(k) if k != "none" else 0
+		if k != "none": G.cfg[k] = 0
+		Look.apply(get_viewport(), b.map.env, b.map.sun)
+		if k == "none": Look.post.on.shaft = 0.0
+		await wait(0.8)
+		await shot("strip_" + k)
+		if k != "none": G.cfg[k] = w
+func t_block() -> void:  # what stops a bought walker, many quick starts one after the other
+	var b := await fight("frost", "supremacy", 2)
+	var m := b.me
+	var bad := 0
+	for i in 24:
+		b.pilot.auto = {}
+		m.bp = 9999
+		if m.veh: m.veh.leave(m, true)
+		if not m.dead: m.hurt(99999, null, Vector3.UP, false, "")
+		await wait(0.3)
+		m.wait_t = 0
+		b.rules.deploy(m, "colossus", 0)
+		if m.veh == null: continue
+		var v := m.veh
+		var p := v.global_position
+		b.pilot.auto = {"mv": Vector2(0, 1), "yaw": v.yaw}
+		await wait(1.6)
+		if v.global_position.distance_to(p) < 1.5:
+			bad += 1
+			var o := ""
+			for c in v.get_slide_collision_count():
+				var w := v.get_slide_collision(c).get_collider() as Node3D
+				o += "%s %s normal %s; " % [w.get_class(), str(w.get("kind")), str(v.get_slide_collision(c).get_normal().snappedf(0.1))]
+			print("INFO stuck start %d moved %.1f touches %s in it %s dead %s" % [i, v.global_position.distance_to(p), o, m.veh == v, m.dead])
+	print("INFO stuck %d of 24" % bad)
+func t_boom() -> void:  # an explosion from near by, at three moments
+	var b := await fight("desert", "supremacy", 2, {"watch": true})
+	b.pilot.free = true
+	b.hud.hide_ = true
+	var p := Vector3(0, b.map.gy(0, 30), 30)
+	b.cam.look_at_from_position(p + Vector3(3, 3, 17), p + Vector3(0, 3, 0))
+	await wait(1.5)
+	b.fx.boom(p + Vector3.UP * 0.6, 6.0)
+	for i in 3:
+		await wait(0.12 + i * 0.35)
+		await shot("boom_%d" % i)
+func t_speedc() -> void: await _speed([2], "city")
+func t_speedk() -> void: await _speed([2], "coast")

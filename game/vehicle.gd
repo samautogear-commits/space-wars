@@ -68,6 +68,8 @@ func _part(tag: String, f: Callable, to: Node3D) -> MeshInstance3D:
 	if not cache.has(key):
 		var g := Geo.new()
 		g.solid = false
+		g.tiny = true
+		g.rich = 0.55 if kind != "capital" else 0.0
 		f.call(g)
 		cache[key] = g.mesh()
 	var m := Kit.inst(cache[key], G.mat("surf"))
@@ -231,7 +233,7 @@ func _shape() -> void:
 			lift = 0.0
 			_box(Vector3(6.0, 5.0, 13.0), Vector3(0, 12.0, 1.0))
 			_box(Vector3(3.4, 3.2, 5.0), Vector3(0, 11.6, -8.2))
-			for z: float in [-3.6, 5.4]: for s: float in [-1.0, 1.0]: _box(Vector3(1.6, 9, 1.6), Vector3(s * 3.0, 4.6, z))
+			for z: float in [-3.6, 5.4]: for s: float in [-1.0, 1.0]: _box(Vector3(1.6, 7.3, 1.6), Vector3(s * 3.0, 5.45, z))  # it steps over what is lower than a man
 			_part("b", func(g: Geo) -> void:
 				hull.call(g, A, 5.0)
 				g.tube([[Vector3(0, 11.6, -5.2), 1.5, 1.3], [Vector3(0, 12.0, -4.2), 2.7, 2.2], [Vector3(0, 12.4, 0), 3.0, 2.6], [Vector3(0, 12.3, 5.5), 2.8, 2.4], [Vector3(0, 12.0, 7.6), 1.8, 1.6]], 10)
@@ -359,6 +361,8 @@ static func capital_shape(g: Geo, l: float, side: int, A: Color, gl: Color) -> v
 	var u := l / 190.0
 	var M := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, y, z) * u
 	var bx := func(x: float, y: float, z: float, sx: float, sy: float, sz: float, r := Vector3.ZERO) -> void: g.box(M.call(x, y, z), Vector3(sx, sy, sz) * u, Basis.from_euler(r), true)
+	A = Color(A.r * 0.66, A.g * 0.67, A.b * 0.70) if side == 0 else A
+	g.rich = 5.0 * u
 	g.set_mat(G.SHIP, A, 0, 24 * u)
 	if side == 0:  # long and round, like a whale, with two side hulls
 		g.tube([[M.call(0, 0, -108), 1.5 * u, 1.2 * u], [M.call(0, 0, -96), 7 * u, 4.5 * u], [M.call(0, 0, -60), 12 * u, 7.5 * u], [M.call(0, 1, 0), 17 * u, 10 * u], [M.call(0, 1, 50), 16 * u, 10 * u], [M.call(0, 0, 78), 11 * u, 8 * u]], 18)
@@ -375,6 +379,33 @@ static func capital_shape(g: Geo, l: float, side: int, A: Color, gl: Color) -> v
 			bx.call(s * 20, 5, -5, 6, 5, 60, Vector3(0, 0, -s * 0.4))
 		bx.call(0, 15, 42, 18, 16, 26)
 		bx.call(0, 27, 44, 26, 7, 14)
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 11
+	if side == 0:  # belts, keels and decks all along the round hull
+		var ring := [[-96.0, 7.0, 4.5, 0.0], [-60.0, 12.0, 7.5, 0.0], [0.0, 17.0, 10.0, 1.0], [50.0, 16.0, 10.0, 1.0], [76.0, 11.4, 8.2, 0.2]]
+		var at := func(z: float) -> Array:
+			for i in 4: if z <= ring[i + 1][0]:
+				var f: float = (z - ring[i][0]) / (ring[i + 1][0] - ring[i][0])
+				return [lerpf(ring[i][1], ring[i + 1][1], f), lerpf(ring[i][2], ring[i + 1][2], f), lerpf(ring[i][3], ring[i + 1][3], f)]
+			return [11.4, 8.2, 0.2]
+		for i in 190:
+			var z := luck.randf_range(-88, 72)
+			var a := luck.randf_range(0, TAU)
+			var q: Array = at.call(z)
+			var k := luck.randf()
+			g.set_mat(G.SHIP if k < 0.6 else G.DHULL if k < 0.85 else G.BITS, A * luck.randf_range(0.72, 1.05) if k < 0.6 else Color(0.8, 0.8, 0.85), 0, 9 * u)
+			bx.call(cos(a) * q[0], q[2] + sin(a) * q[1], z, luck.randf_range(0.5, 1.3), luck.randf_range(1.2, 4.0), luck.randf_range(4, 15), Vector3(0, 0, atan2(sin(a) * q[0], cos(a) * q[1])))
+		g.set_mat(G.DHULL, Color(0.9, 0.92, 0.98), 0, 8 * u)
+		for i in 9:  # ribs right round
+			var z := -78.0 + i * 18.0
+			var q: Array = at.call(z)
+			g.tube([[M.call(0, q[2], z - 0.6), (q[0] + 0.15) * u, (q[1] + 0.15) * u], [M.call(0, q[2], z - 0.4), (q[0] + 0.5) * u, (q[1] + 0.5) * u], [M.call(0, q[2], z + 0.4), (q[0] + 0.5) * u, (q[1] + 0.5) * u], [M.call(0, q[2], z + 0.6), (q[0] + 0.15) * u, (q[1] + 0.15) * u]], 32)
+	g.set_mat(G.DHULL, Color(0.7, 0.72, 0.76), 0, 6 * u)  # masts and dishes
+	for i in 7: bx.call(luck.randf_range(-4, 4), (27.0 if side == 0 else 33.0) + i % 3, 42 + i * 1.7, 0.25, luck.randf_range(4, 11), 0.25)
+	g.set_mat(G.WHITE, Color(1.0, 0.86, 0.62), 1.8, 1)  # rows of lit windows
+	for s: float in [-1.0, 1.0]:
+		for i in 46:
+			if luck.randf() < 0.7: bx.call(s * (17.35 if side == 1 else 16.9), 6.2 if side == 1 else 0.2, -34 + i * 2.1, 0.3, 0.35, 0.9)
 	g.set_mat(G.BITS, Color(0.8, 0.8, 0.82), 0, 12 * u)
 	bx.call(0, -8.5 if side == 1 else -8.0, 15, 12, 5, 80)
 	for s: float in [-1.0, 1.0]:
@@ -391,6 +422,7 @@ static func capital_shape(g: Geo, l: float, side: int, A: Color, gl: Color) -> v
 	for s: float in [-1.0, 1.0]: Kit.tube_z(g, M.call(s * (26 if side == 0 else 22), -2.5, 0), 84 * u, 82 * u, 4.0 * u, 16)
 	g.set_mat(G.WHITE, Color(1, 0.9, 0.7), 2.0, 1)
 	bx.call(0, 24 if side == 0 else 27.6, 35.5 if side == 0 else 36.6, 9, 1.2, 0.8)
+	g.rich = 0.0
 func _leg(hip: Vector3, a: float, b: float, r: float, ph: float, s: float, A: Color, B: Color) -> void:
 	var L := [hip]
 	var n := 0

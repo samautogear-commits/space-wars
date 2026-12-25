@@ -1,7 +1,86 @@
 class_name Places extends Map
 # The building blocks, and the ten places made from them.
 func A(g: Geo, l: int, c := Color.WHITE, t := 3.0, e := 0.0) -> void: g.set_mat(l, c, e, t)
-func B(g: Geo, x: float, y: float, z: float, sx: float, sy: float, sz: float, yaw := 0.0, tilt := 0.0) -> void: g.box(Vector3(x, y, z), Vector3(sx, sy, sz), Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt), y - sy * 0.5 > 0.3)
+func B(g: Geo, x: float, y: float, z: float, sx: float, sy: float, sz: float, yaw := 0.0, tilt := 0.0) -> void:
+	g.box(Vector3(x, y, z), Vector3(sx, sy, sz), Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt), y - sy * 0.5 > 0.3)
+	if tilt == 0.0 and sy >= 2.4 and maxf(sx, sz) >= 2.4 and not flying: _trim(g, Vector3(x, y, z), Vector3(sx, sy, sz), Basis(Vector3.UP, yaw))
+func _trim(g: Geo, c: Vector3, s: Vector3, b: Basis) -> void:  # what makes a plain block a building: foot, ledges, ribs, plates, pipes.  Only to look at
+	var l := g.layer
+	if minf(s.x, s.z) >= 1.0 and s.y >= 3.0 and g.solid: occ.append([g.xf * Transform3D(b, c), s - Vector3(0.3, 0.2, 0.3)])
+	if not l in [G.HULL, G.DHULL, G.CONC, G.STONE, G.GLYPH, G.CITY]: return
+	var tint := g.tint
+	var ts := g.ts
+	var was := g.solid
+	var gl := g.glow
+	g.solid = false
+	var bx := func(p: Vector3, z: Vector3) -> void: g.box(c + b * p, z, b, true)
+	var h := s * 0.5
+	var dark := Color(tint.r * 0.62, tint.g * 0.62, tint.b * 0.64)
+	if l == G.CITY:  # ledges and fins on the towers, machines on the roof
+		g.set_mat(G.DHULL, Color(0.55, 0.58, 0.64), 0, 6)
+		var st := ts * 0.5
+		for i in int(s.y / st): bx.call(Vector3(0, -h.y + i * st + 0.2, 0), Vector3(s.x + 0.7, 0.55, s.z + 0.7))
+		if was:
+			for a: float in [-1.0, 1.0]:
+				for i in int(s.x / 6.5) + 1: bx.call(Vector3(-h.x + i * s.x / float(int(s.x / 6.5)), 0, a * h.z), Vector3(0.45, s.y, 0.7))
+				for i in int(s.z / 6.5) + 1: bx.call(Vector3(a * h.x, 0, -h.z + i * s.z / float(int(s.z / 6.5))), Vector3(0.7, s.y, 0.45))
+		for i in 4: bx.call(Vector3(vr.randf_range(-0.3, 0.3) * s.x, h.y + 1.2, vr.randf_range(-0.3, 0.3) * s.z), Vector3(vr.randf_range(2, 6), vr.randf_range(1.5, 5), vr.randf_range(2, 5)))
+	elif l in [G.STONE, G.GLYPH]:  # great corner stones, a foot, a ledge
+		g.set_mat(G.STONE, tint * 0.92, 0, ts)
+		bx.call(Vector3(0, -h.y + 0.75, 0), Vector3(s.x + 0.30, 0.42, s.z + 0.30))
+		bx.call(Vector3(0, h.y - 0.22, 0), Vector3(s.x + 0.34, 0.34, s.z + 0.34))
+		if minf(s.x, s.z) > 0.9:
+			var n := int(s.y / 0.75)
+			for a: float in [-1.0, 1.0]:
+				for e: float in [-1.0, 1.0]:
+					for i in n:
+						var w := 0.95 if i % 2 else 0.6
+						bx.call(Vector3(a * (h.x - w * 0.5 + 0.09), -h.y + (i + 0.5) * s.y / n, e * (h.z - (1.55 - w) * 0.5 + 0.09)), Vector3(w, s.y / n * 0.90, 1.55 - w))
+	else:
+		g.set_mat(l, dark, 0, ts)
+		bx.call(Vector3(0, -h.y + 0.72, 0), Vector3(s.x + 0.22, 0.34, s.z + 0.22))
+		bx.call(Vector3(0, h.y - 0.13, 0), Vector3(s.x + 0.20, 0.20, s.z + 0.20))
+		if s.y > 4.5: bx.call(Vector3(0, h.y - 1.0, 0), Vector3(s.x + 0.12, 0.10, s.z + 0.12))
+		for side in 2:  # the long faces
+			var w := s.x if side == 0 else s.z
+			var d := h.z if side == 0 else h.x
+			if w < 2.4: continue
+			var n := maxi(1, int(w / 2.7))
+			for a: float in [-1.0, 1.0]:
+				var put := func(u: float, y: float, z: Vector3, out: float) -> void: bx.call(Vector3(u, y, a * (d + out)) if side == 0 else Vector3(a * (d + out), y, u), z if side == 0 else Vector3(z.z, z.y, z.x))
+				g.set_mat(l, dark, 0, ts)
+				for i in n + 1: put.call(-w * 0.5 + 0.14 + i * (w - 0.28) / n, 0.0, Vector3(0.20, s.y - 0.1, 0.18), 0.02)
+				for i in n:
+					var u := -w * 0.5 + (i + 0.5) * w / n
+					var k := vr.randf()
+					var pw := w / n * vr.randf_range(0.45, 0.72)
+					if k < 0.34:  # a plate that was put on later
+						g.set_mat(l, tint * vr.randf_range(0.85, 1.12), 0, ts * 0.7)
+						put.call(u, vr.randf_range(-0.12, 0.15) * s.y, Vector3(pw, s.y * vr.randf_range(0.25, 0.5), 0.10), 0.02)
+					elif k < 0.52:  # an opening for air
+						g.set_mat(G.CARBON, Color(0.7, 0.7, 0.72), 0, 1)
+						var y := vr.randf_range(0.0, 0.2) * s.y
+						put.call(u, y, Vector3(pw, 0.78, 0.06), 0.01)
+						g.set_mat(G.BRUSH, Color(0.38, 0.39, 0.41), 0, 1)
+						for j in 5: put.call(u, y - 0.29 + j * 0.145, Vector3(pw - 0.08, 0.05, 0.12), 0.03)
+					elif k < 0.66 and l != G.CONC:  # machinery behind a missing plate
+						g.set_mat(G.BITS, Color(0.85, 0.85, 0.88), 0, 2)
+						put.call(u, 0.0, Vector3(pw, s.y * 0.4, 0.08), 0.02)
+					elif k < 0.80:  # pipes
+						g.set_mat(G.BRUSH, Color(0.36, 0.34, 0.33), 0, 1)
+						for j in 2: put.call(u + j * 0.22, 0.0, Vector3(0.11, s.y - 0.5, 0.12), 0.09)
+						g.set_mat(G.DHULL, Color(0.8, 0.8, 0.8), 0, 1)
+						for j in 3: put.call(u + 0.11, (j - 1) * s.y * 0.3, Vector3(0.46, 0.09, 0.2), 0.08)
+					elif k < 0.88 and l != G.CONC:  # a small lamp
+						g.set_mat(G.DHULL, Color(0.6, 0.6, 0.62), 0, 1)
+						put.call(u, s.y * 0.28, Vector3(0.34, 0.16, 0.16), 0.05)
+						g.set_mat(G.WHITE, Color(1.0, 0.82, 0.55), 2.2, 1)
+						put.call(u, s.y * 0.28 - 0.09, Vector3(0.26, 0.03, 0.12), 0.06)
+	g.solid = was
+	g.layer = l
+	g.tint = tint
+	g.ts = ts
+	g.glow = gl
 func lamp(p: Vector3, c: Color, e := 2.0, r := 12.0) -> void:
 	lamps += 1
 	var l := OmniLight3D.new()
@@ -179,7 +258,7 @@ func column(p: Vector3, r: float, h: float, l: int, c: Color, broken := 0.0) -> 
 func rock(x: float, z: float, s: float, l := G.ROCK, c := Color.WHITE) -> void:
 	var g := at(on(x, z, -s * 0.25), rr(0, 6))
 	A(g, l, c, 4)
-	g.blob(Vector3(0, s * 0.35, 0), Vector3(s, s * rr(0.6, 1.0), s * rr(0.7, 1.0)), rng.randi() % 999, 0.17, 10, 7)
+	g.stone(Vector3(0, s * 0.35, 0), Vector3(s, s * rr(0.6, 1.0), s * rr(0.7, 1.0)), rng.randi() % 999, 0.17, 10, 7)
 func pipe(a: Vector3, b: Vector3, r: float, c: Color) -> void:
 	var g := geo(a)
 	g.xf = Transform3D.IDENTITY
@@ -216,6 +295,9 @@ func tree(kind: String, x: float, z: float, s: float) -> void:
 				g.tube([[Vector3(cos(a) * 0.9, 1.6 * s, sin(a) * 0.9), 0.38 * s, 0.38 * s], [Vector3(cos(a) * 2.6 * s, 0.35, sin(a) * 2.6 * s), 0.28 * s, 0.28 * s], [Vector3(cos(a) * 4.4 * s, -0.4, sin(a) * 4.4 * s), 0.06, 0.06]], 7)
 				var e := top + Vector3(cos(a) * 6 * s, rr(0, 3), sin(a) * 6 * s)
 				g.tube([[top - Vector3(0, 2, 0), 0.35 * s, 0.35 * s], [e, 0.10, 0.10]], 6)
+				for k in 4:
+					var q := e + Vector3(vr.randf_range(-3.4, 3.4), vr.randf_range(-1.2, 1.9), vr.randf_range(-3.4, 3.4)) * s
+					_leaves(p + g.xf.basis * q, vr.randf_range(2.6, 4.4) * s, G.LEAF, Color(0.50, 0.80, 0.55), vr)
 				for k in 7: _leaves(p + g.xf.basis * (e + Vector3(rr(-3, 3), rr(-1, 1.6), rr(-3, 3)) * s), rr(4.0, 6.0) * s, G.LEAF, Color(0.55, 0.85, 0.65) if i % 2 else Color(0.45, 0.75, 0.75))
 			g.solid = true
 		"palm":
@@ -258,10 +340,10 @@ static func _bough() -> Mesh:
 	return cards.fir
 func _card(k: String, m: Mesh, p: Vector3, yaw: float, pitch: float, s: float, small := true) -> void:
 	scatter(k, m, G.mat("leaf"), Transform3D((Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)).scaled(Vector3.ONE * s), p), small)
-func _leaves(p: Vector3, s: float, l: int, c: Color) -> void:
+func _leaves(p: Vector3, s: float, l: int, c: Color, luck: RandomNumberGenerator = rng) -> void:
 	var k := "leaves%s" % c
 	if not cards.has(k): cards[k] = _one(l, c, 1.0, 1.0, Vector3(0, -0.5, 0), 0.6)
-	scatter(k, cards[k], G.mat("leaf"), Transform3D((Basis(Vector3.UP, rr(0, 6)) * Basis(Vector3.RIGHT, rr(-1.4, -0.2))).scaled(Vector3.ONE * s), p), false)
+	scatter(k, cards[k], G.mat("leaf"), Transform3D((Basis(Vector3.UP, luck.randf_range(0, 6)) * Basis(Vector3.RIGHT, luck.randf_range(-1.4, -0.2))).scaled(Vector3.ONE * s), p), false)
 func tufts(n: int, l: int, c: Color, s0: float, s1: float, glowy := 0.0) -> void:
 	var g := Geo.new()
 	g.solid = false
@@ -269,13 +351,13 @@ func tufts(n: int, l: int, c: Color, s0: float, s1: float, glowy := 0.0) -> void
 	for i in 3: g.card(Vector3.ZERO, 1.0, 0.8, i * PI / 3)
 	for i in g.n.size(): g.n[i] = Vector3.UP
 	var m := g.mesh()
-	for i in n:
-		var x := rr(-150, 150)
-		var z := rr(-150, 150)
+	for i in int(n * [1.0, 1.8, 2.6][Look.v("plants")]):  # the first ones as ever, then more that only the eye knows
+		var x := rr(-150, 150) if i < n else vr.randf_range(-150, 150)
+		var z := rr(-150, 150) if i < n else vr.randf_range(-150, 150)
 		if no.get_noise_2d(x * 2 + 40, z * 2) < -0.12 or pads.any(func(q: Array) -> bool: return Vector2(q[0] - x, q[1] - z).length() < q[2] * 0.8): continue
 		var p := on(x, z, -0.05)
 		if p.y < water + 0.2 or raw(x + 1.5, z) - p.y > 1.6: continue
-		scatter("tuft%d%s" % [l, c], m, G.mat("leaf"), Transform3D(Basis(Vector3.UP, rr(0, 6)).scaled(Vector3.ONE * rr(s0, s1)), p))
+		scatter("tuft%d%s" % [l, c], m, G.mat("leaf"), Transform3D(Basis(Vector3.UP, rr(0, 6) if i < n else vr.randf_range(0, 6)).scaled(Vector3.ONE * (rr(s0, s1) if i < n else vr.randf_range(s0 * 0.7, s1 * 0.8))), p))
 func clear_of(x: float, z: float, d: float) -> bool:
 	for q: Array in pads: if Vector2(q[0] - x, q[1] - z).length() < q[2] + d: return false
 	return true
@@ -330,7 +412,7 @@ func m_frost() -> void:
 	house(-62, 58, 0.3, 11, 9, 4, G.HULL, Color(0.7, 0.75, 0.8))
 	house(64, -60, 0.2, 11, 9, 4, G.DHULL, Color(1.2, 1.2, 1.3), true, false, Color(1, 0.5, 0.4))
 	land(Vector4(G.SNOW, G.ROCK, G.ICE, G.SNOW), [Vector3.ONE * 0.92, Vector3(0.75, 0.80, 0.90), Vector3(0.8, 0.95, 1.05), Vector3(0.84, 0.86, 0.90)])
-	gmat.set_shader_parameter("spark", 1.0)
+	gset("spark", 1.0)
 	bases_build()
 	for q: Vector3 in gens: prop("gen", on(q.x, q.z)).side = 0
 	post_floor(G.DECK, Color(0.9, 0.95, 1.0))
@@ -347,8 +429,8 @@ func m_frost() -> void:
 	strew(16, func(x: float, z: float) -> void: crates(x, z))
 	dust = Color(0.8, 0.85, 0.92)
 	light(Vector3(-24, 128, 0), Color(1.0, 0.86, 0.70), 1.9, Color(0.50, 0.64, 0.90), 0.75)
-	heaven({"top": Color(0.13, 0.27, 0.50), "hor": Color(0.68, 0.76, 0.86), "low": Color(0.7, 0.75, 0.82), "sunc": Color(1, 0.8, 0.55), "cloud": 0.55, "planet": Vector4(-0.6, 0.35, -0.7, 0.22), "pcol": Color(0.5, 0.6, 0.75), "pcol2": Color(0.8, 0.75, 0.7), "ring": 1.0, "war": 1.0})
-	fog(Color(0.66, 0.74, 0.85), 0.0025, 0.005)
+	heaven({"top": Color(0.13, 0.27, 0.50), "hor": Color(0.50, 0.60, 0.74), "low": Color(0.7, 0.75, 0.82), "sunc": Color(1, 0.8, 0.55), "cloud": 0.55, "planet": Vector4(-0.6, 0.35, -0.7, 0.22), "pcol": Color(0.5, 0.6, 0.75), "pcol2": Color(0.8, 0.75, 0.7), "ring": 1.0, "war": 1.0})
+	fog(Color(0.52, 0.62, 0.76), 0.0019, 0.0030)
 func m_jungle() -> void:
 	amp = 6.0
 	for p: Vector3 in posts: pad(p.x, p.z, 16, raw(p.x, p.z) * 0.5 + 0.6)
@@ -361,7 +443,7 @@ func m_jungle() -> void:
 	bunker(44, 52, -0.2, G.DHULL, Color(0.9, 1.05, 0.9), Color(0.5, 1, 0.8))
 	bunker(-46, -50, PI, G.DHULL, Color(0.9, 1.05, 0.9), Color(0.5, 1, 0.8))
 	land(Vector4(G.FOREST, G.ROCK, G.GRASS, G.MUD), [Vector3(0.75, 0.9, 0.75), Vector3(0.6, 0.75, 0.6), Vector3(0.55, 0.85, 0.75), Vector3(0.9, 0.95, 0.85)])
-	gmat.set_shader_parameter("wet", 0.8)
+	gset("wet", 0.8)
 	sea_at(-2.2, Color(0.02, 0.07, 0.06), Color(0.10, 0.28, 0.20))
 	bases_build()
 	for q: Vector3 in gens: prop("gen", on(q.x, q.z)).side = 0
@@ -391,9 +473,9 @@ func m_jungle() -> void:
 	tufts(5200, G.FERN, Color(0.7, 0.95, 0.8), 0.9, 2.2)
 	tufts(4200, G.TUFT, Color(0.22, 0.42, 0.22), 0.6, 1.3)
 	dust = Color(0.25, 0.28, 0.2)
-	light(Vector3(-52, 40, 0), Color(0.95, 1.0, 0.85), 2.1, Color(0.46, 0.62, 0.56), 1.05)
+	light(Vector3(-47, 40, 0), Color(1.0, 0.97, 0.80), 2.6, Color(0.40, 0.55, 0.50), 0.70)
 	heaven({"top": Color(0.10, 0.22, 0.26), "hor": Color(0.36, 0.50, 0.48), "low": Color(0.1, 0.15, 0.12), "sunc": Color(0.8, 1, 0.8), "cloud": 0.9, "cloudc": Color(0.55, 0.65, 0.65), "war": 0.6})
-	fog(Color(0.36, 0.50, 0.44), 0.0055, 0.012)
+	fog(Color(0.27, 0.38, 0.35), 0.0040, 0.0060)
 func m_desert() -> void:
 	amp = 4.0
 	no.frequency = 0.008
@@ -432,9 +514,9 @@ func m_desert() -> void:
 	wreck(-84, -44, 1.2, Color(0.9, 0.8, 0.65))
 	tufts(900, G.TUFT, Color(0.75, 0.62, 0.36), 0.5, 1.0)
 	dust = Color(0.72, 0.58, 0.42)
-	light(Vector3(-42, 215, 0), Color(1.0, 0.90, 0.72), 2.5, Color(0.75, 0.72, 0.72), 0.72)
-	heaven({"top": Color(0.20, 0.38, 0.62), "hor": Color(0.88, 0.76, 0.60), "low": Color(0.75, 0.6, 0.42), "sunc": Color(1, 0.9, 0.7), "cloud": 0.15, "planet": Vector4(0.7, 0.42, 0.4, 0.16), "pcol": Color(0.75, 0.5, 0.35), "pcol2": Color(0.55, 0.35, 0.3), "war": 0.7})
-	fog(Color(0.86, 0.74, 0.58), 0.0016, 0.0025)
+	light(Vector3(-36, 235, 0), Color(1.0, 0.88, 0.68), 3.0, Color(0.62, 0.66, 0.78), 0.62)
+	heaven({"top": Color(0.11, 0.27, 0.55), "hor": Color(0.74, 0.64, 0.52), "low": Color(0.62, 0.48, 0.34), "sunc": Color(1, 0.9, 0.7), "cloud": 0.30, "planet": Vector4(0.7, 0.42, 0.4, 0.16), "pcol": Color(0.75, 0.5, 0.35), "pcol2": Color(0.55, 0.35, 0.3), "war": 0.7})
+	fog(Color(0.70, 0.58, 0.45), 0.0013, 0.0020)
 func m_lava() -> void:
 	amp = 5.0
 	for p: Vector3 in posts: pad(p.x, p.z, 18, 3.0)
@@ -450,7 +532,7 @@ func m_lava() -> void:
 		var hot := smoothstep(0.4, -0.6, y)
 		var st := smoothstep(0.92, 0.75, nn.y) * (1 - hot)
 		return Color((1 - st) * (1 - hot) * 0.7, st, hot, (1 - st) * (1 - hot) * 0.3)
-	land(Vector4(G.ASH, G.DROCK, G.LAVA, G.DROCK), [Vector3(1.3, 1.2, 1.2), Vector3.ONE, Vector3(1.1, 0.9, 0.8), Vector3(1.2, 1.1, 1.1)])
+	land(Vector4(G.ASH, G.DROCK, G.LAVA, G.DROCK), [Vector3(1.0, 1.0, 1.06), Vector3(0.95, 0.97, 1.05), Vector3(1.1, 0.9, 0.8), Vector3(1.0, 1.0, 1.08)])
 	water = -0.6
 	bases_build()
 	for q: Vector3 in gens: prop("gen", on(q.x, q.z)).side = 1
@@ -476,9 +558,9 @@ func m_lava() -> void:
 	strew(12, func(x: float, z: float) -> void: tree("dead", x, z, rr(0.8, 1.4)), 2.0)
 	for i in 14: lamp(Vector3(rr(-130, 130), 1.5, rr(-130, 130)), Color(1.0, 0.35, 0.08), 3, 22)
 	dust = Color(0.18, 0.15, 0.14)
-	light(Vector3(-38, 60, 0), Color(1.0, 0.72, 0.52), 2.6, Color(0.62, 0.48, 0.46), 1.5)
-	heaven({"top": Color(0.09, 0.05, 0.06), "hor": Color(0.72, 0.38, 0.22), "low": Color(0.5, 0.15, 0.05), "sunc": Color(1, 0.5, 0.25), "cloud": 0.8, "cloudc": Color(0.32, 0.22, 0.21), "war": 1.2})
-	fog(Color(0.42, 0.27, 0.21), 0.0030, 0.007)
+	light(Vector3(-30, 60, 0), Color(1.0, 0.80, 0.62), 2.3, Color(0.42, 0.42, 0.50), 0.95)
+	heaven({"top": Color(0.075, 0.075, 0.10), "hor": Color(0.42, 0.24, 0.16), "low": Color(0.22, 0.08, 0.04), "sunc": Color(1, 0.5, 0.25), "cloud": 0.8, "cloudc": Color(0.27, 0.25, 0.27), "war": 1.2})
+	fog(Color(0.20, 0.155, 0.145), 0.0026, 0.0035)
 func m_city() -> void:
 	amp = 0.0
 	ring = 0.0
@@ -490,7 +572,7 @@ func m_city() -> void:
 		var st := 1.0 if (absf(x) < 9 or absf(absf(x) - 62) < 7 or absf(absf(z) - 38) < 7 or absf(absf(z) - 88) < 8 or absf(z) < 7) else 0.0
 		return Color(st, 1 - st, 0, 0)
 	land(Vector4(G.DROCK, G.DECK, G.DECK, G.CONC), [Vector3(0.75, 0.78, 0.85), Vector3(0.75, 0.8, 0.9), Vector3.ONE, Vector3.ONE])
-	gmat.set_shader_parameter("wet", 1.0)
+	gset("wet", 1.0)
 	bases_build()
 	for q: Vector3 in gens: prop("gen", on(q.x, q.z)).side = 0
 	var lights: Array = [Color(0.2, 0.8, 1.0), Color(1.0, 0.25, 0.6), Color(1.0, 0.7, 0.2), Color(0.5, 0.4, 1.0)]
@@ -550,9 +632,9 @@ func m_city() -> void:
 		for z: float in [-1.0, 1.0]: B(g, 0, 6.3, z * 1.9, 50, 1.0, 0.15)
 		for k in 14: B(g, s * (26.0 - k * 0.0), 0.2 + k * 0.42, s * 3.0 + s * (14 - k) * 0.8 - s * 1.0, 3.0, 0.42, 0.85)
 	dust = Color(0.28, 0.3, 0.34)
-	light(Vector3(-55, 30, 0), Color(0.55, 0.65, 1.0), 0.9, Color(0.36, 0.42, 0.60), 1.35)
+	light(Vector3(-55, 30, 0), Color(0.74, 0.80, 1.0), 1.3, Color(0.47, 0.50, 0.60), 1.45)
 	heaven({"top": Color(0.015, 0.02, 0.05), "hor": Color(0.16, 0.13, 0.26), "low": Color(0.05, 0.05, 0.1), "sunc": Color(0.5, 0.6, 1), "cloud": 0.5, "cloudc": Color(0.16, 0.14, 0.22), "stars": 0.8, "planet": Vector4(0.3, 0.6, -0.7, 0.14), "pcol": Color(0.8, 0.75, 0.7), "pcol2": Color(0.5, 0.5, 0.6), "war": 1.2})
-	fog(Color(0.13, 0.13, 0.24), 0.006, 0.014)
+	fog(Color(0.125, 0.125, 0.17), 0.0032, 0.009)
 func m_coast() -> void:
 	amp = 5.0
 	ring = 0.0
@@ -600,9 +682,9 @@ func m_coast() -> void:
 	tufts(4200, G.TUFT, Color(0.45, 0.62, 0.25), 0.5, 1.1)
 	tufts(1300, G.FERN, Color(1.0, 1.1, 0.8), 0.9, 1.8)
 	dust = Color(0.75, 0.70, 0.6)
-	light(Vector3(-46, 150, 0), Color(1.0, 0.95, 0.85), 2.5, Color(0.60, 0.75, 0.92), 0.75)
-	heaven({"top": Color(0.08, 0.28, 0.62), "hor": Color(0.62, 0.80, 0.92), "low": Color(0.1, 0.35, 0.45), "sunc": Color(1, 0.95, 0.8), "cloud": 0.4, "planet": Vector4(-0.5, 0.4, -0.75, 0.18), "pcol": Color(0.7, 0.7, 0.75), "pcol2": Color(0.55, 0.6, 0.7), "war": 0.7})
-	fog(Color(0.62, 0.78, 0.88), 0.0025, 0.004)
+	light(Vector3(-40, 150, 0), Color(1.0, 0.93, 0.80), 3.0, Color(0.52, 0.68, 0.92), 0.62)
+	heaven({"top": Color(0.08, 0.28, 0.62), "hor": Color(0.46, 0.66, 0.84), "low": Color(0.1, 0.35, 0.45), "sunc": Color(1, 0.95, 0.8), "cloud": 0.4, "planet": Vector4(-0.5, 0.4, -0.75, 0.18), "pcol": Color(0.7, 0.7, 0.75), "pcol2": Color(0.55, 0.6, 0.7), "war": 0.7})
+	fog(Color(0.50, 0.68, 0.82), 0.0013, 0.0018)
 func m_temple() -> void:
 	amp = 5.0
 	for p: Vector3 in posts: pad(p.x, p.z, 17, 1.0)
@@ -661,9 +743,9 @@ func m_temple() -> void:
 	tufts(4500, G.TUFT, Color(0.40, 0.45, 0.20), 0.6, 1.3)
 	tufts(2200, G.FERN, Color(0.9, 0.95, 0.7), 0.8, 1.8)
 	dust = Color(0.4, 0.38, 0.3)
-	light(Vector3(-16, 105, 0), Color(1.0, 0.72, 0.42), 2.1, Color(0.46, 0.50, 0.58), 0.75)
-	heaven({"top": Color(0.15, 0.22, 0.40), "hor": Color(0.90, 0.60, 0.38), "low": Color(0.3, 0.25, 0.2), "sunc": Color(1, 0.65, 0.35), "cloud": 0.45, "cloudc": Color(1, 0.85, 0.75), "stars": 0.4, "planet": Vector4(0.6, 0.38, -0.7, 0.34), "pcol": Color(0.55, 0.45, 0.5), "pcol2": Color(0.8, 0.6, 0.45), "ring": 1.0, "war": 0.5})
-	fog(Color(0.72, 0.55, 0.40), 0.0065, 0.022)
+	light(Vector3(-16, 105, 0), Color(1.0, 0.72, 0.42), 3.0, Color(0.42, 0.48, 0.62), 0.70)
+	heaven({"top": Color(0.15, 0.22, 0.40), "hor": Color(0.62, 0.48, 0.40), "low": Color(0.3, 0.25, 0.2), "sunc": Color(1, 0.80, 0.60), "cloud": 0.45, "cloudc": Color(0.95, 0.90, 0.92), "stars": 0.4, "planet": Vector4(0.6, 0.38, -0.7, 0.34), "pcol": Color(0.55, 0.45, 0.5), "pcol2": Color(0.8, 0.6, 0.45), "ring": 1.0, "war": 0.5})
+	fog(Color(0.42, 0.37, 0.36), 0.0019, 0.0065)
 const DECKS := [  # the inside of the Resolute, 8 m a letter: # wall, . corridor, o hall, | door
 	"####################", "#######oooooo#######", "#######oooooo#######", "###ooo#oooooo#ooo###", "###ooo|..oo..|ooo###", "###ooo##.##.##ooo###", "####.###.##.###.####", "#ooo.....oo.....ooo#", "#ooo##.##oo##.##ooo#", "#oooo.|.oooo.|.oooo#",
 	"#oooo.|.oooo.|.oooo#", "#ooo##.##oo##.##ooo#", "#ooo.....oo.....ooo#", "####.###.##.###.####", "###ooo##.##.##ooo###", "###ooo|..oo..|ooo###", "###ooo#oooooo#ooo###", "#######oooooo#######", "#######oooooo#######", "####################"]
@@ -804,7 +886,7 @@ func m_space() -> void:
 		var g := geo(p)
 		g.xf = Transform3D(Basis(Vector3(rr(-1, 1), 1, rr(-1, 1)).normalized(), rr(0, 6)), p)
 		A(g, G.ROCK if i % 3 else G.DROCK, Color(0.85, 0.82, 0.8), 12)
-		g.blob(Vector3.ZERO, Vector3(s, s * rr(0.6, 0.9), s * rr(0.7, 1.0)), rng.randi() % 999, 0.16, 14, 10)
+		g.stone(Vector3.ZERO, Vector3(s, s * rr(0.6, 0.9), s * rr(0.7, 1.0)), rng.randi() % 999, 0.16, 14, 10)
 	for i in 6:  # broken ships
 		var p := Vector3(rr(-500, 500), rr(-120, 120), rr(-350, 350))
 		var g := geo(p)

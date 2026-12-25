@@ -18,6 +18,9 @@ var bone := 0
 var skinned := false
 var xf := Transform3D.IDENTITY
 var solid := true
+var tiny := false  # round the edges of small things too
+var rich := 0.0  # above zero: big faces get plates, vents and hatches of about this size in metres
+var luck := RandomNumberGenerator.new()
 var faces := PackedVector3Array()
 var src := {}  # the sculpture a person is cut from
 var rest := Transform3D.IDENTITY  # from here to the standing body, for a limb that is drawn on its own
@@ -79,15 +82,17 @@ func tri(a: Vector3, b: Vector3, d: Vector3) -> void:
 	_tri(i, i + 1, i + 2)
 func box(ctr: Vector3, s: Vector3, b := Basis.IDENTITY, bottom := false) -> void:  # every edge a little worn and round
 	var e := minf(minf(s.x, s.y), s.z)
-	if e < 0.1 or skinned or bottom and e < 0.2:
+	if (e < 0.1 or skinned or bottom and e < 0.2) and not (tiny and e > 0.007):
 		_box(ctr, s, b, bottom)
 		return
+	if rich > 0.0: _plates(ctr, s, b)
 	e = minf(e * 0.24, 0.1)
 	edge = maxf(edge, e)
 	var was := solid
 	var kept := ix.size()  # to walk against and to see from afar, the plain shape is enough
-	_box(ctr, s, b, bottom)
-	ix.resize(kept)
+	if not skinned:
+		_box(ctr, s, b, bottom)
+		ix.resize(kept)
 	solid = false
 	var h := s * 0.5
 	var y0 := -h.y + (e if bottom else 0.0)
@@ -135,6 +140,60 @@ func box(ctr: Vector3, s: Vector3, b := Basis.IDENTITY, bottom := false) -> void
 			ix.append_array([i, i + 3, bl[(k + 1) % 4], i, bl[(k + 1) % 4], bl[k]])
 			ix.append_array([i + 3, j, bl[(k + 1) % 4]])
 	solid = was
+func _plates(ctr: Vector3, s: Vector3, b: Basis) -> void:
+	if not layer in [24, 26, 35, 36] or glow > 0.0: return
+	var q := rich
+	var l := layer
+	var t := tint
+	var ts0 := ts
+	rich = 0.0
+	luck.seed = hash(ctr * 7.0 + s)
+	for ax in 3:
+		for sg: float in [-1.0, 1.0]:
+			var u := (ax + 1) % 3
+			var w := (ax + 2) % 3
+			var nu := mini(int(s[u] / q / 1.1), 14)
+			var nw := mini(int(s[w] / q / 0.9), 8)
+			if ax == 1 and sg < 0.0 or nu < 1 or nw < 1: continue
+			for i in nu:
+				for j in nw:
+					var k := luck.randf()
+					if k < 0.38: continue
+					var p := Vector3.ZERO
+					p[ax] = sg * s[ax] * 0.5
+					p[u] = ((i + 0.5) / nu - 0.5) * s[u] * 0.92
+					p[w] = ((j + 0.5) / nw - 0.5) * s[w] * 0.92
+					var z := Vector3.ZERO
+					z[ax] = q * 0.06
+					z[u] = s[u] / nu * luck.randf_range(0.45, 0.80)
+					z[w] = s[w] / nw * luck.randf_range(0.45, 0.80)
+					if k < 0.74:  # a plate, a little lighter or darker
+						set_mat(l, t * luck.randf_range(0.80, 1.06), 0, ts0 * 0.6)
+						box(ctr + b * p, z, b, true)
+					elif k < 0.88:  # slits for air
+						set_mat(37, Color(0.8, 0.8, 0.84), 0, q)
+						box(ctr + b * p, z, b, true)
+						set_mat(33, Color(0.36, 0.37, 0.40), 0, q)
+						for m in 4:
+							var o := Vector3.ZERO
+							o[w] = ((m + 0.5) / 4.0 - 0.5) * z[w]
+							var y := z
+							y[ax] *= 1.7
+							y[w] *= 0.10
+							y[u] *= 0.92
+							box(ctr + b * (p + o), y, b, true)
+					else:  # open machinery with a frame
+						set_mat(l, t * 0.7, 0, ts0 * 0.5)
+						box(ctr + b * p, z, b, true)
+						set_mat(25, Color(0.8, 0.8, 0.84), 0, q * 1.4)
+						z[ax] *= 1.3
+						z[u] *= 0.78
+						z[w] *= 0.78
+						box(ctr + b * p, z, b, true)
+	rich = q
+	layer = l
+	tint = t
+	ts = ts0
 func _box(ctr: Vector3, s: Vector3, b := Basis.IDENTITY, bottom := false) -> void:
 	var x := b.x * s.x
 	var y := b.y * s.y
@@ -221,6 +280,48 @@ func blob(p: Vector3, r: Vector3, seed_: int, rough := 0.25, sides := 7, rows :=
 		v[i] = xf * p + (q - xf * p) * (1.0 - rough + rough * 2.0 * (h - floorf(h)))
 	if solid and not skinned:
 		for i in range(i0, ix.size()): faces[f0 + i - i0] = v[ix[i]]
+static var bump: FastNoiseLite
+func stone(p: Vector3, r: Vector3, seed_: int, rough := 0.25, sides := 7, rows := 4) -> void:  # a rock: the old plain shape to walk on and for far away, a cracked and rounded one for the eye
+	var kept := ix.size()
+	blob(p, r, seed_, rough, sides, rows)
+	ix.resize(kept)
+	if bump == null:
+		bump = FastNoiseLite.new()
+		bump.fractal_octaves = 4
+		bump.frequency = 1.0
+	var big := maxf(r.x, maxf(r.y, r.z))
+	edge = maxf(edge, clampf(big * 0.05, 0.05, 0.5))
+	var a := 30
+	var b := 20
+	var base := v.size()
+	var o := Vector3(seed_ * 3.7, seed_ * 1.3, seed_ * 0.7)
+	var cut: Array[Vector3] = []  # flat broken sides
+	for i in 7: cut.append(Vector3(sin(seed_ + i * 2.4), sin(seed_ * 1.7 + i * 1.1) * 0.8, cos(seed_ * 0.6 + i * 2.9)).normalized())
+	for j in b + 1:
+		for i in a + 1:
+			var t := PI * j / b
+			var f := TAU * (i % a) / a
+			var d := Vector3(sin(t) * cos(f), -cos(t), sin(t) * sin(f))
+			var q := d * (1.0 + bump.get_noise_3dv(d * 0.9 + o) * 0.42)
+			for m in cut: q -= m * maxf(0.0, q.dot(m) - 0.80) * 0.85
+			q *= 1.0 + bump.get_noise_3dv(d * 3.4 + o) * 0.10 - absf(bump.get_noise_3dv(d * 2.0 - o)) * 0.13
+			_vert(p + q * r, d, Vector2(float(i) / a * maxf(1.0, roundf(TAU * maxf(r.x, r.z) / ts)), -t * r.y / ts))
+	var nn := PackedVector3Array()
+	nn.resize((a + 1) * (b + 1))
+	for j in b:
+		for i in a:
+			var k := j * (a + 1) + i
+			for tr: Array in [[k, k + 1, k + a + 1], [k + 1, k + a + 2, k + a + 1]]:
+				var e := (v[base + tr[2]] - v[base + tr[0]]).cross(v[base + tr[1]] - v[base + tr[0]])
+				if e.dot(v[base + tr[0]] - xf * p) < 0.0: e = -e
+				for x: int in tr:
+					nn[x] += e
+					ix.append(base + x)
+	for j in b + 1:
+		var s := nn[j * (a + 1)] + nn[j * (a + 1) + a]
+		nn[j * (a + 1)] = s
+		nn[j * (a + 1) + a] = s
+	for i in nn.size(): n[base + i] = nn[i].normalized()
 func card(p: Vector3, w: float, h: float, yaw: float, pitch := 0.0) -> void:
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	quad(p - b.x * w * 0.5, b.x * w, b.y * h, true)

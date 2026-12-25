@@ -8,13 +8,13 @@ var decals: Array[Decal] = []
 var di := 0
 var burn: Texture2D
 var shake := 0.0
+var blast := Vector4.ZERO  # plants bow away from it
 var rich := 1.0
 func _ready() -> void:
 	var soft := _dot(0.0)
-	var puff := _puff()
 	_sys("spark", 2200, _quad(soft, true, 6.0), 0.75, Vector3(0, -9, 0), [1.0, 0.8, 0.0], true, 0.4)
-	_sys("fire", 900, _quad(puff, true, 2.6), 0.7, Vector3(0, 2.0, 0), [0.35, 1.0, 1.25], false, 2.5)
-	_sys("smoke", 900, _quad(puff, false, 1.0), 3.2, Vector3(0, 0.7, 0), [0.35, 0.85, 1.3], false, 1.2)
+	_sys("fire", 900, _cloud(true), 0.7, Vector3(0, 2.0, 0), [0.35, 1.0, 1.25], false, 2.5)
+	_sys("smoke", 900, _cloud(false), 3.2, Vector3(0, 0.7, 0), [0.35, 0.85, 1.3], false, 1.2)
 	_sys("glow", 700, _quad(soft, true, 1.5), 0.35, Vector3.ZERO, [1.0, 0.8, 0.0], false, 0.0)
 	var g := Geo.new()
 	g.set_mat(G.DHULL, Color(0.7, 0.7, 0.7), 0, 1)
@@ -53,20 +53,15 @@ static func _dot(rough: float) -> Texture2D:
 			im.set_pixel(x, y, Color(1, 1, 1, pow(clampf(1.0 - r, 0, 1), 1.6)))
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
-static func _puff() -> Texture2D:
-	var n := FastNoiseLite.new()
-	n.frequency = 0.035
-	n.fractal_octaves = 4
-	var im := Image.create(128, 128, true, Image.FORMAT_RGBA8)
-	for y in 128:
-		for x in 128:
-			var v := Vector2(x - 63.5, y - 63.5) / 63.5
-			var k := n.get_noise_2d(x, y) * 0.5 + 0.5
-			var a := clampf((1.0 - v.length()) * 1.7 - (1.0 - k) * 0.95, 0, 1)
-			var s := 0.55 + k * 0.45 - v.y * 0.18
-			im.set_pixel(x, y, Color(s, s, s, smoothstep(0.0, 0.6, a)))
-	im.generate_mipmaps()
-	return ImageTexture.create_from_image(im)
+func _cloud(hot: bool) -> Mesh:  # smoke or fire, see shaders/puff
+	var q := QuadMesh.new()
+	q.size = Vector2(1.25, 1.25)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/puff.gdshader")
+	m.set_shader_parameter("noi", G.noi)
+	m.set_shader_parameter("hot", 1.0 if hot else 0.0)
+	q.material = m
+	return q
 func _quad(t: Texture2D, add: bool, e: float) -> Mesh:
 	var q := QuadMesh.new()
 	var m := StandardMaterial3D.new()
@@ -125,6 +120,9 @@ func light(p: Vector3, c: Color, e: float, r: float, t: float) -> void:
 func tick(dt: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	shake = maxf(0.0, shake - dt * 1.8)
+	if blast.w > 0.0:
+		blast.w = maxf(0.0, blast.w - dt * 2.2)
+		G.glob("g_blast", blast)
 	for i in lights.size():
 		if not lights[i].visible: continue
 		var k: float = (lt[i][0] - now) / maxf(lt[i][0] - lt[i][1], 0.001)
@@ -160,6 +158,7 @@ func boom(p: Vector3, r: float, c := Color(1.0, 0.55, 0.2), dust := Color(0.30, 
 	if cam:
 		var d := cam.global_position.distance_to(p)
 		shake = minf(1.6, shake + clampf(1.3 - d / (r * 9.0), 0, 1) * clampf(k, 0.4, 1.4))
+	blast = Vector4(p.x, p.y, p.z, clampf(k, 0.3, 2.0))
 	if Look.post: Look.post.ring(p, r * 2.2, 0.45)
 func ring(p: Vector3, r: float, c: Color) -> void:  # a wave over the ground
 	for i in 40:

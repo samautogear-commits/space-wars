@@ -53,6 +53,7 @@ static func part(g: Geo, s: Dictionary, P: PackedVector3Array, r: String, off: f
 	fill(g, n)
 	for t: int in o.t: g.ix.append(base + t)
 # a curved plate that lies round a limb or a chest. angles in degrees, 0 = front, + = to the right
+static var stepped := true
 static var skinp := PackedVector3Array()  # the body the plates must not sink into
 static func plate(g: Geo, c: Vector3, y0: float, y1: float, r0: Vector2, r1: Vector2, a0: float, a1: float, th: float, b0: int, b1 := -1, n := 7, m := 3, swell := 0.0) -> void:
 	var near: Array[Vector3] = []  # angle, height, distance of the skin around here
@@ -93,6 +94,14 @@ static func plate(g: Geo, c: Vector3, y0: float, y1: float, r0: Vector2, r1: Vec
 		for i in k - 1:
 			var q := base + j * k + i
 			for x: int in [q + 1, q + 1 + k, q + k, q + 1, q + k, q]: g.ix.append(x)
+	if stepped and g.layer == G.ARMOR and y1 - y0 > 0.09 and a1 - a0 > 60:  # a second, smaller plate on top of the first
+		stepped = false
+		var t := g.tint
+		g.set_mat(G.ARMOR, t * 0.90, 0, g.ts)
+		var u := 0.16 if b1 < 0 else 0.1
+		plate(g, c, lerpf(y0, y1, u), lerpf(y0, y1, 1.0 - u * 1.3), r0.lerp(r1, u), r0.lerp(r1, 1.0 - u * 1.3), lerpf(a0, a1, 0.2), lerpf(a0, a1, 0.8), th + 0.0055, b0, b1, n, m, swell)
+		g.set_mat(G.ARMOR, t, 0, g.ts)
+		stepped = true
 static func hand(g: Geo, s: float, off: float) -> void:
 	var h: Dictionary = D.hand
 	var P: PackedVector3Array = h.P
@@ -117,8 +126,8 @@ static func colours(l: Dictionary) -> Array:
 	var h: String = l.get("hero", "")
 	if h != "":
 		return {"sela": [Color(0.92, 0.88, 0.80), Color(0.72, 0.50, 0.20), Color(0.16, 0.15, 0.17)], "orin": [Color(0.22, 0.38, 0.36), Color(0.75, 0.68, 0.50), Color(0.13, 0.16, 0.17)], "juno": [Color(0.55, 0.16, 0.20), Color(0.85, 0.80, 0.72), Color(0.15, 0.13, 0.16)], "brakk": [Color(0.85, 0.48, 0.14), Color(0.35, 0.36, 0.38), Color(0.12, 0.12, 0.13)], "wren": [Color(0.20, 0.45, 0.75), Color(0.95, 0.93, 0.90), Color(0.13, 0.14, 0.18)], "ilya": [Color(0.33, 0.38, 0.28), Color(0.55, 0.50, 0.38), Color(0.13, 0.14, 0.12)], "vexis": [Color(0.11, 0.09, 0.14), Color(0.42, 0.18, 0.60), Color(0.05, 0.05, 0.06)], "nyx": [Color(0.16, 0.08, 0.07), Color(0.95, 0.50, 0.15), Color(0.07, 0.05, 0.05)], "dross": [Color(0.38, 0.28, 0.17), Color(0.75, 0.30, 0.10), Color(0.12, 0.10, 0.09)], "halcyon": [Color(0.88, 0.90, 0.92), Color(0.20, 0.22, 0.25), Color(0.10, 0.10, 0.11)], "ophra": [Color(0.22, 0.23, 0.30), Color(0.85, 0.72, 0.28), Color(0.10, 0.10, 0.13)], "rhule": [Color(0.24, 0.24, 0.26), Color(0.62, 0.10, 0.09), Color(0.09, 0.09, 0.10)]}[h]
-	var c: Array = [Color(0.88, 0.88, 0.85), Color(0.10, 0.46, 0.60), Color(0.20, 0.23, 0.27)] if l.side == 0 else [Color(0.155, 0.16, 0.175), Color(0.60, 0.07, 0.05), Color(0.08, 0.08, 0.09)]
-	if l.cls == "officer": c[0] = Color(0.80, 0.84, 0.86) if l.side == 0 else Color(0.25, 0.24, 0.26)
+	var c: Array = [Color(0.60, 0.60, 0.58), Color(0.10, 0.46, 0.60), Color(0.20, 0.23, 0.27)] if l.side == 0 else [Color(0.155, 0.16, 0.175), Color(0.60, 0.07, 0.05), Color(0.08, 0.08, 0.09)]
+	if l.cls == "officer": c[0] = Color(0.64, 0.68, 0.70) if l.side == 0 else Color(0.25, 0.24, 0.26)
 	if l.cls == "specialist": c[0] = Color(0.60, 0.63, 0.60) if l.side == 0 else Color(0.19, 0.17, 0.16)
 	var sn := 0
 	for i in Data.SKINS.size(): if str(Data.SKINS[i][0]) == str(l.get("skin", "")): sn = i
@@ -137,6 +146,7 @@ static func build(l: Dictionary) -> ArrayMesh:
 	data()
 	var g := Geo.new()
 	g.skinned = true
+	g.tiny = true
 	g.solid = false
 	var hero: String = l.get("hero", "")
 	var cls: String = l.get("cls", "assault")
@@ -266,10 +276,42 @@ static func build(l: Dictionary) -> ArrayMesh:
 		g.set_mat(G.CARBON, Color(0.8, 0.8, 0.8), 0, 0.15)
 		g.box(Vector3(0, 0.012, -0.045), Vector3(0.094, 0.026, 0.255), Basis.IDENTITY, true)
 		g.xf = Transform3D.IDENTITY
+	if hero == "" or not light: _gear(g, A, B, gl, k)
 	_pack(g, l, A, B, gl, k, big)
 	_top(g, l, A, B, U, gl, k, S)
 	var out := g.mesh()
 	return out
+static func _gear(g: Geo, A: Color, B: Color, gl: Color, k: float) -> void:  # vents, lamps, hoses, straps, a holster, grenades
+	g.bone = 2
+	var on := func(a: float, y: float, r: Vector2, s: Vector3) -> void:
+		var q := deg_to_rad(a)
+		g.box(Vector3(sin(q) * r.x * k, y, 0.006 - cos(q) * r.y * k), s, Basis(Vector3.UP, -q), true)
+	g.set_mat(G.CARBON, Color(0.5, 0.5, 0.55), 0, 0.1)
+	for i in 4: on.call(34, 1.305 + i * 0.013, Vector2(0.172, 0.140), Vector3(0.040, 0.0085, 0.010))
+	on.call(-34, 1.335, Vector2(0.172, 0.140), Vector3(0.046, 0.034, 0.012))
+	g.set_mat(G.WHITE, gl, 1.6)
+	for i in 3: on.call(-40 + i * 6, 1.335, Vector2(0.178, 0.1465), Vector3(0.0085, 0.018, 0.0085))
+	g.set_mat(G.CARBON, Color(0.75, 0.75, 0.8), 0, 0.1)
+	for s: float in [-1.0, 1.0]:
+		ring(g, [[Vector3(s * 0.075, 1.40, 0.15 * k), 0.009, 0.009, 2], [Vector3(s * 0.115, 1.475, 0.115 * k), 0.009, 0.009, 2], [Vector3(s * 0.105, 1.505, 0.045 * k), 0.009, 0.009, 2], [Vector3(s * 0.080, 1.49, -0.03 * k), 0.008, 0.008, 2]], 8)
+		g.bone = 1
+		g.set_mat(G.ARMOR, B, 0, 0.4)
+		on.call(s * 92, 1.14, Vector2(0.158, 0.118), Vector3(0.05, 0.035, 0.012))
+		g.bone = 2
+		g.set_mat(G.CARBON, Color(0.75, 0.75, 0.8), 0, 0.1)
+	g.bone = 13  # the right thigh: holster and a strap
+	var o := Vector3(0.092, 0, 0)
+	g.set_mat(G.CARBON, Color(1.1, 1.1, 1.1), 0, 0.15)
+	for y: float in [0.66, 0.80]: ring(g, [[o + Vector3(0, y - 0.011, 0), 0.098 * k, 0.102 * k, 13], [o + Vector3(0, y + 0.011, 0), 0.100 * k, 0.104 * k, 13]], 16, false)
+	g.box(o + Vector3(0.113 * k, 0.73, 0.012), Vector3(0.036, 0.17, 0.075), Basis.IDENTITY, true)
+	g.set_mat(G.ARMOR, A * 0.55, 0, 0.3)
+	g.box(o + Vector3(0.118 * k, 0.825, 0.022), Vector3(0.026, 0.055, 0.045), Basis(Vector3.RIGHT, 0.35), true)
+	g.bone = 0  # grenades on the belt behind
+	for s: float in [-1.0, 1.0]:
+		g.set_mat(G.BRUSH, Color(0.30, 0.31, 0.32), 0, 0.2)
+		ring(g, [[Vector3(s * 0.045, 0.955, 0.150 * k), 0.018, 0.018, 0], [Vector3(s * 0.045, 1.035, 0.150 * k), 0.018, 0.018, 0]], 10)
+		g.set_mat(G.WHITE, gl, 1.0)
+		ring(g, [[Vector3(s * 0.045, 0.99, 0.150 * k), 0.0190, 0.0190, 0], [Vector3(s * 0.045, 0.996, 0.150 * k), 0.0190, 0.0190, 0]], 10)
 static func _pack(g: Geo, l: Dictionary, A: Color, B: Color, gl: Color, k: float, big: bool) -> void:  # what is carried on the back
 	g.bone = 2
 	var h: String = l.get("hero", "")

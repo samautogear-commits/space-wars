@@ -28,6 +28,14 @@ var ring := 1.0        # mountains round the edge
 var flying := false
 var inside := false
 var gmat: ShaderMaterial
+var gfine: ShaderMaterial    # the raised piece that goes with the eye
+var patch: MeshInstance3D
+var half := 32.0
+var vr := RandomNumberGenerator.new()  # luck for what is only looked at: the places themselves stay the same for everybody
+var flash := 0.0
+var amb_e := 1.0
+var sun_e := 1.0
+var drift := Vector2.ZERO
 var leaf := {}         # [mesh, material] -> transforms
 var walk := PackedByteArray()
 var hgt := PackedFloat32Array()
@@ -78,6 +86,7 @@ func pad(x: float, z: float, r: float, y := 0.0) -> void: pads.append([x, z, r, 
 func build(which: String) -> void:
 	id = which
 	rng.seed = hash(id)
+	vr.seed = hash(id) + 7
 	no.seed = hash(id) % 1000
 	no.frequency = 0.012
 	no.fractal_octaves = 4
@@ -101,6 +110,10 @@ func land(l: Vector4, t: Array) -> void:  # after the flat places are known: the
 	gmat = G.mat("ground", true)
 	gmat.set_shader_parameter("ls", l)
 	for i in 4: gmat.set_shader_parameter("t%d" % i, t[i])
+	const LIFT := [0.05, 0.10, 0.07, 0.20, 0.08, 0.07, 0.09, 0.10, 0.08, 0.10, 0.03, 0.20]
+	var lf := Vector4.ZERO
+	for i in 4: lf[i] = LIFT[int(l[i])] if l[i] < 12 else {G.STONE: 0.07}.get(int(l[i]), 0.0)
+	gmat.set_shader_parameter("lift", lf)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -118,6 +131,7 @@ func land(l: Vector4, t: Array) -> void:  # after the flat places are known: the
 				var k := j * N + i
 				ix.append_array([k, k + 1, k + N, k + 1, k + N + 1, k + N])
 	_mesh(v, n, c, ix, gmat)
+	_raised(c)
 	var hs := HeightMapShape3D.new()
 	hs.map_width = N
 	hs.map_depth = N
@@ -131,24 +145,51 @@ func land(l: Vector4, t: Array) -> void:  # after the flat places are known: the
 	n = PackedVector3Array()
 	c = PackedColorArray()
 	ix = PackedInt32Array()
-	var M := 73
+	var M := 145
 	for j in M:
 		for i in M:
-			var x := (i - 36) * 26.0
-			var z := (j - 36) * 26.0
+			var x := (i - 72) * 13.0
+			var z := (j - 72) * 13.0
 			var e := maxf(absf(x), absf(z))
 			var y := raw(x, z) if e > 150 else -30.0
 			if ring > 0: y += smoothstep(220, 700, e) * (no.get_noise_2d(x * 0.4, z * 0.4) * 160.0 + 20.0) * ring
+			if ring > 0 and e > 190:  # sharp ridges and gullies, not soft hills
+				var rd := 1.0 - absf(no.get_noise_2d(x * 0.42 + 1300, z * 0.42)) * 2.4
+				var r2 := 1.0 - absf(no.get_noise_2d(x * 1.5 - 700, z * 1.5)) * 2.4
+				y += smoothstep(190, 420, e) * (rd * absf(rd) * 44.0 + r2 * 9.0) * ring
 			if e > 150 and e < 165: y -= 4.0
 			v.append(Vector3(x, y, z))
 	for j in M:
 		for i in M:
 			var k := j * M + i
-			var nn := Vector3(v[j * M + maxi(i - 1, 0)].y - v[j * M + mini(i + 1, M - 1)].y, 52.0, v[maxi(j - 1, 0) * M + i].y - v[mini(j + 1, M - 1) * M + i].y).normalized()
+			var nn := Vector3(v[j * M + maxi(i - 1, 0)].y - v[j * M + mini(i + 1, M - 1)].y, 26.0, v[maxi(j - 1, 0) * M + i].y - v[mini(j + 1, M - 1) * M + i].y).normalized()
 			n.append(nn)
 			c.append(_paint(v[k].x, v[k].y, v[k].z, nn))
 			if i < M - 1 and j < M - 1: ix.append_array([k, k + 1, k + M, k + 1, k + M + 1, k + M])
 	_mesh(v, n, c, ix, gmat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func gset(k: String, v: Variant) -> void:
+	gmat.set_shader_parameter(k, v)
+	if gfine: gfine.set_shader_parameter(k, v)
+func _raised(c: PackedColorArray) -> void:  # height and mix as pictures, and a fine net that goes with the eye
+	var q := Look.v("earth")
+	if q == 0: return
+	var im := Image.create_from_data(N, N, false, Image.FORMAT_RF, H.to_byte_array())
+	var b := PackedByteArray()
+	b.resize(N * N * 4)
+	for i in c.size(): b.encode_u32(i * 4, c[i].to_abgr32())
+	gfine = gmat.duplicate()
+	gfine.set_shader_parameter("land", ImageTexture.create_from_image(im))
+	gfine.set_shader_parameter("paint", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, b)))
+	gfine.set_shader_parameter("fine", true)
+	half = 32.0 if q == 1 else 40.0
+	var p := PlaneMesh.new()
+	p.size = Vector2.ONE * half * 2
+	p.subdivide_width = int(half * 2 / (0.32 if q == 1 else 0.2)) - 1
+	p.subdivide_depth = p.subdivide_width
+	patch = Kit.inst(p, gfine)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.custom_aabb = AABB(Vector3(-half, -90, -half), Vector3(half * 2, 200, half * 2))
+	add_child(patch)
 func _mesh(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, ix: PackedInt32Array, m: Material) -> MeshInstance3D:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
@@ -172,13 +213,20 @@ func light(rot: Vector3, c: Color, e: float, amb: Color, ae: float) -> void:
 	sun.rotation_degrees = rot
 	sun.light_color = c
 	sun.light_energy = e
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sun_e = e
+	env.set_meta("shiny", id in ["jungle", "city", "coast", "cruiser", "yard"])
+	env.set_meta("black", flying or id == "yard")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if inside else Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.45
 	env.ambient_light_color = amb
 	env.ambient_light_energy = ae
+	amb_e = ae
 func heaven(d: Dictionary) -> void:
 	sky = ShaderMaterial.new()
 	sky.shader = load("res://shaders/sky.gdshader")
 	sky.set_shader_parameter("noi", G.noi)
+	sky.set_shader_parameter("n3", G.n3)
+	sky.set_shader_parameter("vol", float(Look.v("cloud")))
 	for k: String in d: sky.set_shader_parameter(k, d[k])
 	var s := Sky.new()
 	s.sky_material = sky
@@ -192,7 +240,8 @@ func fog(c: Color, d: float, vol := 0.0, h := -999.0) -> void:
 	env.fog_light_color = c
 	env.fog_density = d
 	env.fog_sky_affect = 0.0
-	env.fog_aerial_perspective = 0.25
+	env.fog_aerial_perspective = 0.35
+	env.fog_sun_scatter = 0.18
 	if h > -900:
 		env.fog_height = h
 		env.fog_height_density = 0.10
@@ -200,19 +249,20 @@ func fog(c: Color, d: float, vol := 0.0, h := -999.0) -> void:
 	env.volumetric_fog_density = vol
 	env.volumetric_fog_albedo = c.lerp(Color.WHITE, 0.4)
 	env.volumetric_fog_length = 110
-	env.volumetric_fog_anisotropy = 0.5
-	env.volumetric_fog_ambient_inject = 0.5
+	env.volumetric_fog_anisotropy = 0.62
+	env.volumetric_fog_ambient_inject = 0.35
 func sea_at(y: float, deep: Color, shallow: Color) -> void:
 	water = y
-	gmat.set_shader_parameter("water", y)
-	var p := PlaneMesh.new()
-	p.size = Vector2(1900, 1900)
-	p.subdivide_width = 60
-	p.subdivide_depth = 60
+	gset("water", y)
 	var m := G.mat("water", true)
+	var rain: bool = Data.MAPS[id].w == "rain"
+	m.set_shader_parameter("rain", 1.0 if rain else 0.0)
+	m.set_shader_parameter("swell", 0.03 if rain else 0.13)
+	m.set_shader_parameter("thick", Vector3(0.9, 0.55, 0.7) if rain else Vector3(0.42, 0.10, 0.07))
 	m.set_shader_parameter("deep", deep)
 	m.set_shader_parameter("shallow", shallow)
-	sea = Kit.inst(p, m)
+	sea = Kit.inst(_wave_net(), m)
+	sea.custom_aabb = AABB(Vector3(-1000, -3, -1000), Vector3(2000, 6, 2000))
 	sea.position.y = y
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
@@ -226,9 +276,32 @@ func sea_at(y: float, deep: Color, shallow: Color) -> void:
 		mcam.cull_mask = 1
 		mirror.add_child(mcam)
 		m.set_shader_parameter("mir", mirror.get_texture())
-		m.set_shader_parameter("mirk", 0.8)
+		m.set_shader_parameter("mirk", 0.95)
 		sea.layers = 2
+static func _wave_net() -> ArrayMesh:  # fine near the eye, wide far away
+	const K := 180
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for j in K + 1:
+		for i in K + 1:
+			var a := i * 2.0 / K - 1.0
+			var b := j * 2.0 / K - 1.0
+			v.append(Vector3(a * 34.0 + pow(a, 5) * 940.0, 0, b * 34.0 + pow(b, 5) * 940.0))
+			n.append(Vector3.UP)
+			if i < K and j < K:
+				var k := j * (K + 1) + i
+				ix.append_array([k, k + 1, k + K + 1, k + 1, k + K + 2, k + K + 1])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 func _finish() -> void:
+	_hide()
 	for k: Vector2i in cells:
 		var g: Geo = cells[k]
 		if g.v.is_empty(): continue
@@ -257,6 +330,9 @@ func _finish() -> void:
 			var mi := MultiMeshInstance3D.new()
 			mi.multimesh = mm
 			mi.material_override = d.mat
+			if d.small or d.get("near", false):
+				mi.visibility_range_end_margin = 8.0
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			if d.small:
 				mi.visibility_range_end = 75.0 * many
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -265,21 +341,113 @@ func _finish() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_white = 6.0
 	env.tonemap_exposure = 1.12 * G.cfg.bright
-	env.glow_intensity = 0.55
+	for i in 7: env.set_glow_level(i, [0.0, 0.6, 1.0, 0.9, 0.7, 0.5, 0.25][i])
+	env.glow_intensity = 0.62
 	env.glow_strength = 0.95
 	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.1
+	env.glow_hdr_threshold = 1.15
+	env.glow_hdr_luminance_cap = 5.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
+	env.adjustment_contrast = 1.08
 	env.adjustment_saturation = 1.10
 	var mt := G.mat("surf")
 	for n: String in ["surf", "leaf", "cloth"]:
 		G.mat(n).set_shader_parameter("cover", Color(0.86, 0.90, 0.96, 0.9) if id == "frost" else Color(0.72, 0.55, 0.36, 0.45) if id == "desert" else Color(0.10, 0.09, 0.09, 0.6) if id == "lava" else Color(0, 0, 0, 0))
 		G.mat(n).set_shader_parameter("wet", 1.0 if Data.MAPS[id].w == "rain" else 0.0)
+		G.mat(n).set_shader_parameter("grow", {"jungle": Color(0.10, 0.16, 0.05, 0.85), "temple": Color(0.13, 0.15, 0.06, 0.65), "lava": Color(0.05, 0.045, 0.045, 0.7), "desert": Color(0.55, 0.42, 0.28, 0.6), "coast": Color(0.34, 0.31, 0.24, 0.35), "city": Color(0.05, 0.055, 0.06, 0.45), "yard": Color(0.10, 0.09, 0.08, 0.3), "cruiser": Color(0.07, 0.065, 0.06, 0.25)}.get(id, Color(0, 0, 0, 0)))
+	if gmat: gset("rain", 1.0 if Data.MAPS[id].w == "rain" else 0.0)
+	_air()
 	mt.set_shader_parameter("noi", G.noi)
 	_weather(Data.MAPS[id].w)
-func soldiers_cover(on_: bool) -> void: pass
+func _hide() -> void:  # great walls cover what lies behind them: that need not be drawn
+	if occ.is_empty(): return
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for q: Array in occ:
+		var b := v.size()
+		for i in 8: v.append((q[0] as Transform3D) * (Vector3((i & 1) - 0.5, ((i >> 1) & 1) - 0.5, ((i >> 2) & 1) - 0.5) * (q[1] as Vector3)))
+		for f: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]: ix.append_array([b + f[0], b + f[1], b + f[2], b + f[0], b + f[2], b + f[3]])
+	var o := ArrayOccluder3D.new()
+	o.set_arrays(v, ix)
+	var n := OccluderInstance3D.new()
+	n.occluder = o
+	add_child(n)
+	occ.clear()
+var occ: Array = []
+var motes: GPUParticles3D
+func _air() -> void:  # what the shaders everywhere have to know about light; dust that floats; mirrors of the near world
+	var w: String = Data.MAPS[id].w
+	var tone: Array = {"frost": [Vector3(0.90, 0.98, 1.12), Vector3(1.05, 1.0, 0.94)], "jungle": [Vector3(0.92, 1.02, 1.03), Vector3(1.06, 1.02, 0.90)], "desert": [Vector3(0.94, 0.98, 1.10), Vector3(1.05, 1.0, 0.93)], "lava": [Vector3(0.94, 0.97, 1.10), Vector3(1.06, 0.99, 0.92)], "city": [Vector3(0.96, 1.0, 1.04), Vector3(1.06, 1.0, 0.93)], "coast": [Vector3(0.93, 1.0, 1.08), Vector3(1.04, 1.0, 0.95)], "temple": [Vector3(0.92, 0.99, 1.12), Vector3(1.04, 1.0, 0.94)]}.get(id, [Vector3(0.94, 0.99, 1.08), Vector3(1.04, 1.0, 0.96)])
+	if Look.post:
+		Look.post.lo = tone[0]
+		Look.post.hi = tone[1]
+	var amb := env.ambient_light_color * env.ambient_light_energy
+	G.glob("g_amb", Vector4(amb.r, amb.g, amb.b, 1))
+	var sc := sun.light_color * (sun.light_energy if sun.visible else 0.0) * 0.6
+	G.glob("g_sun", Vector4(sc.r, sc.g, sc.b, 1))
+	var sd := sun.global_basis.z
+	G.glob("g_sund", Vector4(sd.x, sd.y, sd.z, 0))
+	if sky and sea:
+		var m := sea.material_override as ShaderMaterial
+		m.set_shader_parameter("sunc", sun.light_color)
+		m.set_shader_parameter("sund", sd)
+	if Look.v("probe") > 0 and not flying:
+		for p: Vector3 in posts + bases:
+			var r := ReflectionProbe.new()
+			r.size = Vector3(44, 7.4, 44) if inside else Vector3(74, 40, 74)
+			r.position = Vector3(p.x, p.y + (3.4 if inside else 6.0), p.z)
+			r.origin_offset = Vector3(1.7, -0.6, 2.3)
+			r.interior = inside
+			r.box_projection = inside
+			r.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+			r.max_distance = 260
+			r.update_mode = ReflectionProbe.UPDATE_ONCE
+			r.intensity = 0.9
+			add_child(r)
+	if flying or w == "rain" or Look.v("parts") == 0: return
+	motes = GPUParticles3D.new()
+	motes.amount = 420
+	motes.lifetime = 9.0
+	motes.preprocess = 9.0
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	motes.visibility_aabb = AABB(Vector3(-20, -10, -20), Vector3(40, 20, 40))
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(13, 3.2, 13)
+	m.gravity = Vector3.ZERO
+	m.direction = Vector3(1, 0.1, 0.4)
+	m.spread = 70.0
+	m.initial_velocity_min = 0.05
+	m.initial_velocity_max = 0.30
+	m.turbulence_enabled = true
+	m.turbulence_noise_strength = 0.35
+	m.turbulence_noise_scale = 3.0
+	m.scale_min = 0.4
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	g.offsets = PackedFloat32Array([0, 0.5, 1])
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	m.color_ramp = gt
+	motes.process_material = m
+	var q := QuadMesh.new()
+	q.size = Vector2(0.022, 0.022)
+	var s := StandardMaterial3D.new()
+	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	s.vertex_color_use_as_albedo = true
+	var c := sun.light_color if sun.visible else Color(0.6, 0.75, 0.9)
+	s.albedo_color = Color(c.r, c.g, c.b, 0.35)
+	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	s.albedo_texture = Fx._dot(0.0)
+	s.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	s.distance_fade_min_distance = 0.4
+	s.distance_fade_max_distance = 1.6
+	q.material = s
+	motes.draw_pass_1 = q
+	add_child(motes)
 func scatter(k: String, mesh: Mesh, mat: Material, t: Transform3D, small := true) -> void:
 	if not leaf.has(k): leaf[k] = {"mesh": mesh, "mat": mat, "small": small, "at": {}}
 	var q := Vector2i(floori(t.origin.x / 40.0), floori(t.origin.z / 40.0))
@@ -324,6 +492,26 @@ func _weather(w: String) -> void:
 	add_child(p)
 func tick(dt: float, cam: Camera3D) -> void:
 	if weather and cam: weather.global_position = cam.global_position + Vector3(0, 9, 0)
+	if cam:
+		var cp := cam.global_position
+		if patch:
+			patch.position = Vector3(snappedf(cp.x, 2.0), 0, snappedf(cp.z, 2.0))
+			patch.visible = maxf(absf(cp.x), absf(cp.z)) < R - half - 2.0 and cp.y - gy(cp.x, cp.z) < 34.0
+			G.glob("g_patch", Vector4(patch.position.x, patch.position.z, half, 1.0 if patch.visible else 0.0))
+		else: G.glob("g_patch", Vector4.ZERO)
+		if sea: sea.position = Vector3(cp.x, water, cp.z)
+		if motes: motes.global_position = cp
+		drift += Vector2(0.0011, 0.0005) * dt
+		var cl: float = sky.get_shader_parameter("cloud") if sky and sky.get_shader_parameter("cloud") != null else 0.0
+		G.glob("g_cloud", Vector4(clampf(cl * 1.5, 0, 1), drift.x, drift.y, 1.0 if cl > 0.0 and not inside else 0.0))
+		var me := G.b.me if G.b else null
+		if me and not me.dead: G.glob("g_me", Vector4(me.global_position.x, me.global_position.y, me.global_position.z, 1.0))
+		if flash > 0.0 or sun.light_energy != sun_e:  # lightning
+			flash = maxf(0.0, flash - dt * 3.2)
+			var f := flash * (0.6 + 0.4 * sin(flash * 40.0))
+			if sky: sky.set_shader_parameter("flash", f)
+			sun.light_energy = sun_e + f * 3.0
+			env.ambient_light_energy = amb_e + f * 1.6
 	if mirror and cam:
 		var s := get_viewport().get_visible_rect().size
 		mcam.fov = cam.fov
@@ -334,7 +522,9 @@ func tick(dt: float, cam: Camera3D) -> void:
 		mcam.global_transform = Transform3D(Basis.looking_at(-Vector3(f.x, -f.y, f.z), Vector3(-u.x, u.y, -u.z)), Vector3(t.origin.x, 2.0 * water - t.origin.y, t.origin.z))
 	if Data.MAPS[id].w == "rain" and id == "jungle" or id == "lava":
 		bolt_t -= dt
-		if bolt_t < 0.0: bolt_t = randf_range(6, 18)
+		if bolt_t < 0.0:
+			bolt_t = randf_range(7, 20)
+			flash = randf_range(0.5, 1.0)
 	for d: Array in doors:  # doors open for everybody
 		var n: Node3D = d[0]
 		var near := false

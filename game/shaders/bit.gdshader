@@ -17,5 +17,5 @@ void process() {
 	else if (tumble > 0.5) { float a = USERDATA1.w * USERDATA3.w; vec3 n = USERDATA3.xyz; float c = cos(a), q = sin(a), o = 1.0 - c;
 		TRANSFORM[0].xyz = vec3(c + n.x * n.x * o, n.y * n.x * o + n.z * q, n.z * n.x * o - n.y * q) * s; TRANSFORM[1].xyz = vec3(n.x * n.y * o - n.z * q, c + n.y * n.y * o, n.z * n.y * o + n.x * q) * s; TRANSFORM[2].xyz = vec3(n.x * n.z * o + n.y * q, n.y * n.z * o - n.x * q, c + n.z * n.z * o) * s; }
 	else { TRANSFORM[0].xyz = vec3(s, 0.0, 0.0); TRANSFORM[1].xyz = vec3(0.0, s, 0.0); TRANSFORM[2].xyz = vec3(0.0, 0.0, s); CUSTOM.x += (USERDATA1.z - 0.5) * DELTA; }
-	COLOR = USERDATA2; COLOR.a *= mix(1.0, 1.0 - t * t, fade);
+	CUSTOM.y = t; CUSTOM.z = USERDATA1.z; COLOR = USERDATA2; COLOR.a *= mix(1.0, 1.0 - t * t, fade);
 }
