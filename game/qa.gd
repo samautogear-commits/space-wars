@@ -447,7 +447,7 @@ func _run(map: String, mode: String, n: int, extra: Dictionary, sec: float, prep
 	var t := 0.0
 	while t < sec and b.over_t <= 0:
 		await get_tree().process_frame
-		t += get_process_delta_time() / Engine.time_scale
+		t += get_process_delta_time() / 2.0
 	print("INFO %s %s score %s lives %s stage %d wave %d over %s won %d  kills %d" % [mode, map, str(b.rules.score), str(b.rules.lives), b.rules.stage, b.rules.wave, b.over_t > 0, b.won, b.men.reduce(func(a: int, m: Soldier) -> int: return a + m.kills, 0)])
 	Engine.time_scale = 1.0
 	return b
@@ -689,3 +689,128 @@ func t_faces() -> void:
 		d.show_(k, Data.HEROES[k].side)
 	await wait(1.6)
 	await shot("faces")
+func t_giant() -> void:  # does the big walker really walk, from every side and map
+	for q: Array in [["frost", 0], ["frost", 1], ["desert", 0]]:
+		var b := await fight(q[0], "supremacy", 4, {"side": q[1]})
+		var m := b.me
+		m.wait_t = 0
+		m.bp = 9999
+		var e := b.rules.deploy(m, "colossus", 0)
+		if m.veh == null:
+			print("INFO giant none here ", q, " ", e)
+			continue
+		var v := m.veh
+		v.hp = 99999
+		var o := ""
+		var p := v.global_position
+		b.pilot.auto = {"mv": Vector2(0, 1), "yaw": v.yaw}
+		for i in 8:
+			await wait(1)
+			for c in v.get_slide_collision_count():
+				var h := v.get_slide_collision(c)
+				var w := h.get_collider() as Node3D
+				print("INFO touch %d: %s %s at %s, me %s, normal %s, top %.1f" % [i, w.get_class(), str(w.get_script().get_global_name() if w.get_script() else w.name), str(h.get_position().snappedf(0.1)), str(v.global_position.snappedf(0.1)), str(h.get_normal().snappedf(0.1)), h.get_position().y - v.global_position.y])
+			o += "%.1f " % v.global_position.distance_to(p)
+		print("INFO giant %s side %d metres after each second: %s" % [q[0], q[1], o])
+		check(v.global_position.distance_to(p) > 10.0, "colossus walks %s %d" % q)
+func t_holds() -> void:  # when do the points begin
+	for map: String in ["coast", "frost"]:
+		var b := await fight(map, "hold", 10, {"watch": true})
+		b.pilot.free = false
+		Engine.time_scale = 2.0
+		var t := 0.0
+		var first := -1.0
+		while t < 80.0 and b.over_t <= 0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if first < 0 and b.rules.score[0] + b.rules.score[1] > 0: first = t
+			if first > 0 and t > first + 12: break
+		Engine.time_scale = 1.0
+		print("INFO hold %s first point after %.0f game seconds, score %s, posts %s" % [map, first, str(b.rules.score), str(b.rules.posts.map(func(x: Dictionary) -> Array: return [x.own, x.n]))])
+		check(first > 0, "points are counted " + map)
+func _room(maps: Array) -> void:  # every ground machine must be able to drive away, wherever it appears
+	for map: String in maps:
+		var b := await fight(map, "supremacy", 2, {"watch": true})
+		for v in b.vehs.duplicate(): v.queue_free()
+		b.vehs.clear()
+		await wait(0.3)
+		var bad := []
+		var n := 0
+		var slow := 0
+		for round in 2:
+			for side in 2:
+				for k: String in ["colossus", "tank", "strider", "carrier", "speeder"]:
+					var face := 0.0 if side == 0 else PI
+					var t0 := Time.get_ticks_usec()
+					var p := b.rules.drop_big(k, side, b.map.bases[side], face)
+					slow = maxi(slow, Time.get_ticks_usec() - t0)
+					if not b.rules.fits(k, p, face): bad.append([k, side, "no room", p.snappedf(1)])
+					var v := b.add_veh(k, side, p, face)
+					await get_tree().physics_frame
+					v.velocity = Vector3.ZERO
+					for i in 150:
+						v._walk(1.0 / 60, Vector2(0, 1), face, 0) if v.k.begins_with("walk") else v._hover(1.0 / 60, Vector2(0, 1), face, 0)
+						if i % 10 == 0: await get_tree().physics_frame
+					n += 1
+					if v.global_position.distance_to(p) < 3.0: bad.append([k, side, "stuck %.1f" % v.global_position.distance_to(p), p.snappedf(1)])
+					b.vehs.erase(v)
+					v.queue_free()
+					await get_tree().physics_frame
+		print("INFO room %s tried %d bad %s slowest search %.1f ms" % [map, n, str(bad), slow / 1000.0])
+		check(bad.is_empty(), "machines have room " + map)
+func t_rooma() -> void: await _room(["frost", "desert", "city"])
+func t_roomb() -> void: await _room(["lava", "jungle"])
+func t_roomc() -> void: await _room(["coast", "temple"])
+func t_roomno() -> void:
+	var b := await fight("frost", "supremacy", 2)
+	await wait(0.5)
+	check(not b.rules.fits("colossus", Vector3(-1.3, 0.1, -137.1), PI), "the old bad place is refused")
+	check(b.rules.fits("speeder", b.map.bases[1] + Vector3.UP * 0.1, PI) , "a speeder fits at the base")
+	var m := b.me
+	for i in 6:
+		b.pilot.auto = {}
+		m.wait_t = 0
+		m.bp = 9999
+		if m.veh: m.veh.leave(m, true)
+		if not m.dead: m.hurt(99999, null, Vector3.UP, false, "")
+		await wait(0.4)
+		m.wait_t = 0
+		b.rules.deploy(m, "colossus", 0)
+		if m.veh == null:
+			print("INFO no walker this time")
+			continue
+		var v := m.veh
+		var p := v.global_position
+		b.pilot.auto = {"mv": Vector2(0, 1), "yaw": v.yaw}
+		await wait(3)
+		check(v.global_position.distance_to(p) > 4.0, "bought walker goes %.1f" % v.global_position.distance_to(p))
+func _holds(map: String, times: int) -> void:
+	for r in times:
+		var b := await fight(map, "hold", 10, {"watch": true})
+		b.pilot.free = false
+		Engine.time_scale = 2.0
+		var t := 0.0
+		var first := -1.0
+		var o := ""
+		var nx := 0.0
+		while t < 60.0 and first < 0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			if b.rules.score[0] + b.rules.score[1] > 0: first = t
+			if t > nx:
+				nx += 6.0
+				var z: Dictionary = b.rules.posts[b.rules.zone]
+				o += "%d-%d " % [z.n[0], z.n[1]]
+		Engine.time_scale = 1.0
+		print("INFO hold %s run %d first point %.0f s, people in the zone every 6 s: %s" % [map, r, first, o])
+		check(first > 0, "points come %s %d" % [map, r])
+func t_holda() -> void: await _holds("coast", 3)
+func t_holdb() -> void: await _holds("temple", 3)
+func t_holdc() -> void:  # just as in modea, but telling more
+	for pre: bool in [true, false, false]:
+		if pre: await _run("temple", "showdown", 4, {"watch": true}, 16, func(x: Battle) -> void: x.rules.goal_ = 3)
+		var g0 := [0.0, 0.0]
+		var b := await _run("coast", "hold", 10, {"watch": true}, 14, func(_x: Battle) -> void: g0[0] = Time.get_ticks_msec())
+		var o := ""
+		for m in b.men: if not m.dead: o += "%d:%.0f " % [m.side, m.global_position.distance_to(b.rules.posts[b.rules.zone].p)]
+		print("INFO holdc real %.1f s, battle clock %.1f zone %d t %.1f score %s, metres to the zone: %s" % [(Time.get_ticks_msec() - g0[0]) / 1000.0, 80.0 - b.rules.zone_t, b.rules.zone, b.rules.zone_t, str(b.rules.score), o])

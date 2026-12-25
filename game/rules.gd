@@ -454,7 +454,7 @@ func deploy(m: Soldier, what: String, at: int, mate: Soldier = null) -> String:
 	m.bp -= c
 	m.spawn(what if not Data.VEH.has(what) else m.cls, spot, face)
 	if Data.VEH.has(what):
-		var v := b.add_veh(what, m.side, drop(m.side, b.map.bases[home(m.side)] if what in ["colossus", "tank", "strider"] else p, 14.0), face)
+		var v := b.add_veh(what, m.side, drop_big(what, m.side, b.map.bases[home(m.side)] if what in ["colossus", "tank", "strider"] else p, face), face)
 		v.enter(m)
 	return ""
 func cost(_m: Soldier, what: String) -> int:
@@ -469,3 +469,23 @@ func cost(_m: Soldier, what: String) -> int:
 		if b.map.id in ["cruiser", "yard"] and Data.VEH[what].k != "fly": return -1
 		return Data.VEH[what].cost
 	return 0
+const ROOM := {"colossus": Vector3(10, 13, 25), "tank": Vector3(5.6, 2.4, 9), "strider": Vector3(4.4, 6, 6), "carrier": Vector3(5.6, 3, 12), "speeder": Vector3(2, 1, 4.5)}
+func fits(what: String, p: Vector3, face: float) -> bool:  # is there room for the whole machine, and a little in front of it
+	if not ROOM.has(what): return true
+	var box := BoxShape3D.new()
+	box.size = ROOM[what]
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = box
+	q.transform = Transform3D(Basis(Vector3.UP, face), p + Vector3.UP * (1.4 + box.size.y * 0.5) + Basis(Vector3.UP, face) * Vector3(0, 0, -box.size.z * 0.1))
+	q.collision_mask = 1 | 16 | 32
+	return b.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+func drop_big(what: String, side: int, at: Vector3, face: float) -> Vector3:
+	var on := Basis(Vector3.UP, face) * Vector3.FORWARD
+	for i in 90:  # further and further out, more to the front than to the back
+		var r := 8.0 + i * 0.4
+		var q := at + Vector3(randf_range(-r, r), 0, randf_range(-r, r)) + on * r * 0.6
+		var c := b.map.cell(q)
+		if b.map.walk[c] != 1: continue
+		var p := b.map.mid(c) + Vector3.UP * 0.1
+		if not b.near_any(p, 1.2) and fits(what, p, face): return p
+	return drop(side, at, 14.0)
