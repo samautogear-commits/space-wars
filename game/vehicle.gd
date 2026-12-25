@@ -704,6 +704,7 @@ func _special() -> void:
 		r.heavy = true
 	G.b.snd.at("rocket", p, 2)
 func _guns(dt: float) -> void:  # the towers of a great ship look after themselves
+	if puppet: return
 	for q: Array in tur:
 		q[1] -= dt
 		if q[1] > 0: continue

@@ -73,7 +73,8 @@ func _quad(t: Texture2D, add: bool, e: float) -> Mesh:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if add else BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if e < 6.0 else BaseMaterial3D.BILLBOARD_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = t
@@ -93,34 +94,16 @@ func _sys(n: String, amount: int, mesh: Mesh, life: float, grav: Vector3, size: 
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.fixed_fps = 60
 	p.interpolate = false
-	var m := ParticleProcessMaterial.new()
-	m.gravity = grav
-	m.lifetime_randomness = 0.45
-	m.damping_min = damp
-	m.damping_max = damp * 2.0
-	var c := Curve.new()
-	c.max_value = 2.0
-	for i in 3: c.add_point(Vector2(i * 0.5, size[i]))
-	var ct := CurveTexture.new()
-	ct.curve = c
-	m.scale_curve = ct
-	var gr := Gradient.new()
-	gr.set_color(0, Color.WHITE)
-	gr.set_color(1, Color(1, 1, 1, 0))
-	gr.add_point(0.45, Color(0.9, 0.9, 0.9, 0.75))
-	var gt := GradientTexture1D.new()
-	gt.gradient = gr
-	if n != "bits": m.color_ramp = gt
-	if not streak and not tumble:
-		m.angle_min = -180
-		m.angle_max = 180
-		m.angular_velocity_min = -25
-		m.angular_velocity_max = 25
-	if tumble:
-		m.particle_flag_rotate_y = true
-		m.angular_velocity_min = -500
-		m.angular_velocity_max = 500
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/bit.gdshader")
+	m.set_shader_parameter("grav", grav)
+	m.set_shader_parameter("damp", damp)
+	m.set_shader_parameter("sz", Vector3(size[0], size[1], size[2]))
+	m.set_shader_parameter("streak", 1.0 if streak else 0.0)
+	m.set_shader_parameter("tumble", 1.0 if tumble else 0.0)
+	m.set_shader_parameter("fade", 0.0 if tumble else 1.0)
 	p.process_material = m
+	if streak: p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	add_child(p)
 	sys[n] = p
 const FL := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY | GPUParticles3D.EMIT_FLAG_COLOR | GPUParticles3D.EMIT_FLAG_ROTATION_SCALE

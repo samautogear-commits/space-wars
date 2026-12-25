@@ -157,7 +157,7 @@ func _first(dt: float, s: Soldier, cam: Camera3D, B: Basis, jit: Vector3, aimed:
 	var roll := 0.0
 	if s.roll_t > 0: roll = -TAU * smoothstep(0, 1, 1.0 - s.roll_t / 0.62) * 0.0 - sin((1.0 - s.roll_t / 0.62) * PI) * 0.35
 	cam.global_transform = Transform3D(B * Basis.from_euler(jit + Vector3(roll, 0, 0)), s.eye() + B * bob + Vector3(0, -sin(clampf(s.roll_t / 0.62, 0, 1) * PI) * 0.7, 0))
-	arms.position = Vector3(0, -1.60, 0.06)
+	arms.position = Vector3(0.0, -1.67, -0.09) if aimed else Vector3(0.03, -1.65, -0.02)
 	arms.vel = Basis(Vector3.UP, -yaw) * s.velocity * Vector3(1, 0, 1)
 	arms.aim = s.rig.aim if not aimed else move_toward(arms.aim, 1.0, dt * 8)
 	arms.sprint = s.rig.sprint

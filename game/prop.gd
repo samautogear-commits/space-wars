@@ -23,6 +23,7 @@ func setup(k: String, m: Mesh, s: Vector3, h: float, mat: Material = null) -> vo
 	add_child(c)
 	set_meta("prop", self)
 func hurt(d: float, by: Node) -> void:
+	if G.b and G.b.net and G.b.net.guest(): return
 	if gone: return
 	hp -= d
 	if hp <= 0: burst(by)

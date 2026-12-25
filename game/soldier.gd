@@ -76,6 +76,8 @@ var acc := 0.0
 var skip := 0
 var col: CollisionShape3D
 var puppet := false
+var gear := {}          # what somebody on the net has chosen
+var skin_ := ""
 var np := Vector3.ZERO # where the net says this fighter is
 var nv := Vector3.ZERO
 var flash := 0.0
@@ -113,7 +115,7 @@ func spawn(what: String, p: Vector3, face: float) -> void:  # what: a class or a
 	if hero == "":
 		cls = what
 		var c: Dictionary = Data.CLASSES[cls]
-		var ld: Dictionary = G.prog.load.get(cls, {}) if human and peer == G.b.my_peer else {}
+		var ld: Dictionary = gear if not gear.is_empty() else G.prog.load.get(cls, {}) if human and peer == G.b.my_peer else {}
 		hpmax = c.hp
 		sp = c.sp
 		ab = c.ab.duplicate()
@@ -128,7 +130,7 @@ func spawn(what: String, p: Vector3, face: float) -> void:  # what: a class or a
 		ab = h.ab.duplicate()
 		gun = h.wp
 		mods = []
-		cards = G.prog.load.get(hero, {}).get("cards", []) if human and peer == G.b.my_peer else []
+		cards = gear.get("cards", []) if not gear.is_empty() else G.prog.load.get(hero, {}).get("cards", []) if human and peer == G.b.my_peer else []
 	if card("vital"): hpmax *= 1.15
 	if card("swift"): sp *= 1.08
 	hp = hpmax
@@ -158,7 +160,8 @@ func spawn(what: String, p: Vector3, face: float) -> void:  # what: a class or a
 	rig = Rig.new()
 	add_child(rig)
 	var l := {"side": side, "cls": cls, "hero": hero}
-	if hero == "" and G.prog.skin.has(cls) and human and peer == G.b.my_peer: l["skin"] = G.prog.skin[cls]
+	skin_ = "" if hero != "" else str(gear.get("skin", "")) if not gear.is_empty() else str(G.prog.skin.get(cls, "")) if human and peer == G.b.my_peer else ""
+	if skin_ != "": l["skin"] = skin_
 	rig.build(l)
 	var o := Kit.outfit(gun, side, hero)
 	rig.arm(o[0], o[1])
@@ -169,6 +172,7 @@ func spawn(what: String, p: Vector3, face: float) -> void:  # what: a class or a
 	col.disabled = false
 	visible = true
 	if brain: brain.fresh()
+	if G.b.net and G.b.net.host: G.b.net.saw("s", G.b.net._birth(self))
 func _any_gun(c: String) -> String:
 	if human: return {"assault": "lancer", "heavy": "anvil", "officer": "argent", "specialist": "longwatch"}[c]
 	var a := []
@@ -199,7 +203,7 @@ func tick(dt: float) -> void:
 			rig.global_transform = Transform3D(veh.global_basis.orthonormalized(), veh.seat())
 			rig.vel = Vector3.ZERO
 			_anim(dt)
-		if btn & USE and not was & USE and veh: veh.leave(self)
+		if btn & USE and not was & USE and veh and not (G.b.net and not G.b.net.host): veh.leave(self)
 		was = btn
 		return
 	for i in 3: cd[i] = maxf(0.0, cd[i] - dt * (1.25 if card("ready") else 1.0))
@@ -229,7 +233,7 @@ func tick(dt: float) -> void:
 		else: _shoot(dt, new)
 		if new & MELEE and swing == "" and not blade(): _swing("bash", 0.55)
 	if swing != "" and not blade(): _strike(dt, 0)
-	if new & USE: G.b.use(self)
+	if new & USE and not (G.b.net and not G.b.net.host): G.b.use(self)
 	was = btn
 	_anim(dt)
 func _move(dt: float, frozen: bool, new: int) -> void:
@@ -433,6 +437,7 @@ func _strike(dt: float, new: int) -> void:
 	if new & FIRE and stam > 0.06 or btn & FIRE and stam > 0.3: _swing("cut%d" % combo, 0.50)
 	elif new & MELEE and stam > 0.2: _swing("stab", 0.6)
 func _swing(a: String, ln: float) -> void:
+	if G.b.net and G.b.net.host: G.b.net.saw("x", [id, a, ln])
 	swing = a
 	swing_t = 0.0
 	swing_hit = false
@@ -493,7 +498,7 @@ func power(i: int) -> void:
 	if hero != "" and randf() < 0.3: G.b.shout(self)
 # ---------------------------------------------------------------- pain
 func hurt(d: float, from: Soldier, dir: Vector3, head := false, kind := "bolt") -> bool:
-	if dead or puppet or G.b.over_t > 0 and kind != "fall": return false
+	if dead or puppet or G.b.over_t > 0 and kind != "fall" or G.b.net and not G.b.net.host: return false
 	if has("invul") and kind != "fall": return false
 	if veh and kind != "fall": return false
 	if roll_t > 0.12 and kind in ["bolt", "blade"]: d *= 0.35

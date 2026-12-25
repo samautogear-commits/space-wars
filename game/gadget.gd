@@ -93,6 +93,7 @@ func _box(s: Vector3, p: Vector3) -> void:
 	cs.position = p
 	add_child(cs)
 func hurt(d: float, _by: Soldier) -> void:
+	if G.b.net and G.b.net.guest(): return
 	hp -= d
 	fire = 1.0 if m else fire
 func tick(dt: float) -> bool:  # true: it is over
@@ -137,7 +138,7 @@ func tick(dt: float) -> bool:  # true: it is over
 				fire = 0.2
 				var p := head.global_transform * Vector3(randf_range(-0.07, 0.07), 0.05, -0.6)
 				var dir := ((at - p).normalized() + Fx.rv(0.02)).normalized()
-				G.b.bolt(p, dir * 200, who, 11, 8, G.BOLT[side])
+				if G.b.net == null or G.b.net.host: G.b.bolt(p, dir * 200, who, 11, 8, G.BOLT[side])
 				G.b.fx.flash(p, dir, G.BOLT[side], 0.8)
 				G.b.snd.at("shot1", p, -8, 1.3)
 	return false

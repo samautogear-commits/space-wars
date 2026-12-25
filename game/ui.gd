@@ -76,3 +76,67 @@ static func icon(c: CanvasItem, p: Vector2, r: float, a: String, col: Color) -> 
 		12:
 			c.draw_arc(p, r * 0.6, 0, TAU, 20, Color(col, 0.45), w, true)
 			L.call([Vector2(-0.8, 0.6), Vector2(0.8, -0.6)])
+static var th: Theme
+static func box(c: Color, line := Color(0, 0, 0, 0), w := 0, pad := 12, skew := 0.0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.border_color = line
+	s.set_border_width_all(w)
+	s.content_margin_left = pad + 4
+	s.content_margin_right = pad + 4
+	s.content_margin_top = pad * 0.6
+	s.content_margin_bottom = pad * 0.6
+	s.skew = Vector2(skew, 0)
+	s.set_corner_radius_all(3)
+	s.anti_aliasing = true
+	return s
+static func theme() -> Theme:
+	if th: return th
+	fonts()
+	th = Theme.new()
+	th.default_font = F
+	th.default_font_size = 18
+	for k: String in ["Button", "OptionButton", "CheckButton", "MenuButton"]:
+		th.set_stylebox("normal", k, box(Color(0.03, 0.07, 0.11, 0.72), Color(0.6, 0.9, 1, 0.16), 1))
+		th.set_stylebox("hover", k, box(Color(0.10, 0.26, 0.36, 0.88), Color(0.6, 0.9, 1, 0.75), 1))
+		th.set_stylebox("pressed", k, box(Color(0.16, 0.42, 0.55, 0.95), Color(0.7, 0.95, 1, 0.95), 1))
+		th.set_stylebox("hover_pressed", k, box(Color(0.18, 0.46, 0.60, 0.95), Color(0.8, 1, 1, 1), 1))
+		th.set_stylebox("disabled", k, box(Color(0.03, 0.05, 0.07, 0.5), Color(1, 1, 1, 0.05), 1))
+		var f := box(Color(0, 0, 0, 0), GOLD, 2)
+		th.set_stylebox("focus", k, f)
+		th.set_color("font_color", k, Color(0.88, 0.95, 1))
+		th.set_color("font_hover_color", k, Color.WHITE)
+		th.set_color("font_pressed_color", k, Color.WHITE)
+		th.set_color("font_focus_color", k, Color.WHITE)
+		th.set_color("font_disabled_color", k, Color(1, 1, 1, 0.32))
+		th.set_font("font", k, FB)
+	th.set_stylebox("panel", "PanelContainer", box(Color(0.015, 0.04, 0.065, 0.80), Color(0.6, 0.9, 1, 0.20), 1, 18))
+	th.set_stylebox("panel", "PopupMenu", box(Color(0.02, 0.05, 0.08, 0.97), Color(0.6, 0.9, 1, 0.3), 1, 8))
+	th.set_stylebox("slider", "HSlider", box(Color(1, 1, 1, 0.14), Color(0, 0, 0, 0), 0, 2))
+	th.set_stylebox("grabber_area", "HSlider", box(Color(0.4, 0.8, 1, 0.8), Color(0, 0, 0, 0), 0, 2))
+	th.set_stylebox("grabber_area_highlight", "HSlider", box(GOLD, Color(0, 0, 0, 0), 0, 2))
+	th.set_stylebox("normal", "LineEdit", box(Color(0, 0, 0, 0.5), Color(0.6, 0.9, 1, 0.3), 1))
+	th.set_stylebox("background", "ProgressBar", box(Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 0, 0))
+	th.set_stylebox("fill", "ProgressBar", box(Color(0.45, 0.85, 1), Color(0, 0, 0, 0), 0, 0))
+	return th
+static func lab(t: String, s := 18, c := Color.WHITE, bold := false) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", s)
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	if bold: l.add_theme_font_override("font", FB)
+	return l
+static func btn(t: String, f: Callable, s := 20, w := 0.0) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", s)
+	if w > 0: b.custom_minimum_size.x = w
+	b.pressed.connect(func() -> void:
+		Beep.go("click")
+		f.call())
+	b.mouse_entered.connect(func() -> void: if not b.disabled: Beep.go("hover"))
+	return b
+static func wipe(n: Node) -> void: for c in n.get_children(): c.queue_free()

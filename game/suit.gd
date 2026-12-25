@@ -120,13 +120,15 @@ static func colours(l: Dictionary) -> Array:
 	var c: Array = [Color(0.88, 0.88, 0.85), Color(0.10, 0.46, 0.60), Color(0.20, 0.23, 0.27)] if l.side == 0 else [Color(0.155, 0.16, 0.175), Color(0.60, 0.07, 0.05), Color(0.08, 0.08, 0.09)]
 	if l.cls == "officer": c[0] = Color(0.80, 0.84, 0.86) if l.side == 0 else Color(0.25, 0.24, 0.26)
 	if l.cls == "specialist": c[0] = Color(0.60, 0.63, 0.60) if l.side == 0 else Color(0.19, 0.17, 0.16)
-	var sk: Array = Data.SKINS[clampi(l.get("skin", 0), 0, 5)]
-	if l.get("skin", 0) > 0:
+	var sn := 0
+	for i in Data.SKINS.size(): if str(Data.SKINS[i][0]) == str(l.get("skin", "")): sn = i
+	var sk: Array = Data.SKINS[sn]
+	if sn > 0:
 		c[0] = sk[2]
 		c[1] = sk[3]
 	return c
 static func mesh(l: Dictionary) -> ArrayMesh:
-	var k := str([l.get("side", 0), l.get("cls", ""), l.get("hero", ""), l.get("skin", 0), l.get("fp", false)])
+	var k := str([l.get("side", 0), l.get("cls", ""), l.get("hero", ""), str(l.get("skin", "")), l.get("fp", false)])
 	if cache.has(k): return cache[k]
 	var m := build(l)
 	cache[k] = m

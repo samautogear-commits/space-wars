@@ -169,7 +169,7 @@ func _board(s: int) -> void:
 	att = s
 	stage = 0
 	if b.hud: b.hud.news("%s boards the enemy flagship" % Data.SIDES[s], s)
-	b.snd.say("board_%d" % s, null, "Commander", "Transports are away! Get aboard their flagship!" if s == b.my_side else "They are boarding our flagship! Everyone to the reactor!")
+	b.snd.say("board_%d" % (0 if s == b.my_side else 1), null, "Commander", "Transports are away! Get aboard their flagship!" if s == b.my_side else "They are boarding our flagship! Everyone to the reactor!")
 	await _move("cruiser")
 	ship = true
 	lives = [-1, -1]
@@ -179,6 +179,7 @@ func _board(s: int) -> void:
 	busy = false
 func _move(to: String) -> void:  # everybody goes to another place
 	if b.hud: b.hud.fade(true)
+	if b.net and b.net.host: b.net.saw("m", [to])
 	await b.get_tree().create_timer(1.6).timeout
 	for m in b.men:
 		if m.veh: m.veh.leave(m, true)
@@ -191,7 +192,6 @@ func _move(to: String) -> void:  # everybody goes to another place
 	await b.load_map(to)
 	b.ready_ = true
 	_posts()
-	if b.net and b.net.host: b.net.saw("m", [to])
 	b.pilot.died(null)
 	if b.hud: b.hud.fade(false)
 func _gens() -> int: return b.map.props.filter(func(p: Prop) -> bool: return p.kind == "gen" and not p.gone).size()
@@ -291,7 +291,7 @@ func fallen(s: Soldier, from: Soldier) -> void:
 func wrecked(_v: Vehicle, _by: Soldier) -> void: pass
 func prop_gone(p: Prop) -> void:
 	if p.kind == "gen" and mode in ["assault", "supremacy", "stars"] and b.hud: b.hud.news("A shield generator is down" if mode == "stars" else "A generator is down", 1 - p.side)
-	if mode == "stars": b.snd.say("shield", null, "Commander", "Their shield is failing! Hit the flagship!" if p.side != b.my_side else "Our shield is failing! Protect the flagship!")
+	if mode == "stars": b.snd.say("shield_%d" % (0 if p.side != b.my_side else 1), null, "Commander", "Their shield is failing! Hit the flagship!" if p.side != b.my_side else "Our shield is failing! Protect the flagship!")
 func _talk() -> void:
 	var i := int(b.cfg.get("mission", -1))
 	if i < 0: return

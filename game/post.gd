@@ -1,6 +1,6 @@
 class_name Post extends CompositorEffect
 # The last touch on every picture: sharpness, soft dark corners, shadows where things touch, light shafts, heat, water before the eyes, blur while turning.
-var on := {"sharp": 0.45, "vig": 0.32, "touch": 1.0, "blur": 0.0, "shaft": 0.6}
+var on := {"sharp": 0.45, "vig": 0.32, "touch": 1.0, "blur": 0.0, "shaft": 0.42}
 var under := 0.0
 var hurt := 0.0
 var sun_v := Vector4.ZERO  # world direction, strength

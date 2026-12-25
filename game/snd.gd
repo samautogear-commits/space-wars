@@ -24,6 +24,10 @@ static func get_(k: String) -> AudioStream:
 		var p := "res://sound/%s.%s" % [k, e]
 		if ResourceLoader.exists(p):
 			s = load(p)
+			if s is AudioStreamWAV and (k.begins_with("loop_") or k.begins_with("amb_") or k in ["mus_calm", "mus_war", "mus_menu"]):
+				s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				s.loop_begin = 0
+				s.loop_end = int(s.get_length() * s.mix_rate)
 			break
 	files[k] = s
 	return s

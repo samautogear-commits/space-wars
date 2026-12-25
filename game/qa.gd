@@ -186,3 +186,150 @@ func tour(l: Array) -> void:  # every place from above and from the ground
 func t_tour1() -> void: await tour(["jungle", "desert", "lava"])
 func t_tour2() -> void: await tour(["city", "coast", "temple"])
 func t_tour3() -> void: await tour(["cruiser", "yard", "space"])
+func t_edge() -> void:
+	var b := await fight("desert", "tdm", 1, {"watch": true})
+	b.pilot.free = true
+	b.hud.hide_ = true
+	b.cam.look_at_from_position(Vector3(60, 48, 112), Vector3.ZERO)
+	await wait(1)
+	var e := b.map.env
+	for k: String in ["post", "ssao", "ssr", "vol", "shadow"]:
+		match k:
+			"post": b.cam.compositor = null
+			"ssao": e.ssao_enabled = false
+			"ssr": e.ssr_enabled = false
+			"vol": e.volumetric_fog_enabled = false
+			"shadow": b.map.sun.shadow_enabled = false
+		await wait(0.4)
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image().get_region(Rect2i(200, 560, 500, 160))
+		im.save_png(OS.get_environment("SHOTS") + "/edge_" + k + ".png")
+	b.pilot.free = true
+	b.cam.look_at_from_position(b.map.on(0, 8, 1.7), b.map.on(0, -5, 1.2))
+	for i in 5: b.fx.put("glow", b.map.on(-4 + i * 2, 0, 1), Vector3.ZERO, [0.1, 0.25, 0.5, 1.0, 2.0][i], Color(0.25, 0.75, 1))
+	b.fx.hit(b.map.on(1, 4, 1), Vector3.UP, Color(1, 0.3, 0.1))
+	b.fx.boom(b.map.on(-6, -8, 0.5), 5.0)
+	await wait(0.12)
+	await shot("bits")
+func t_menu() -> void:
+	var m := Menu.new()
+	add_child(m)
+	await wait(1.5)
+	await shot("menu_home")
+	for q: Array in [["play", m.play], ["camp", m.camp], ["multi", m.multi], ["deeds", m.deeds], ["opts", m.opts], ["gear", m.gear]]:
+		m.open_(q[1], m.home)
+		await wait(0.7)
+		await shot("menu_" + q[0])
+		check(m.page != null and m.page.get_child_count() > 0, "page " + q[0])
+	for k: String in ["sela", "halcyon", "strider", "fighter"]:
+		m.who = k
+		m._gear()
+		await wait(0.9)
+		await shot("gear_" + k)
+	m.back()
+func t_deploy() -> void:
+	G.main.battle({"map": "city", "mode": "supremacy", "side": 0, "size": 12})
+	await wait(0.6)
+	await shot("loading")
+	while G.main.load_ != null or G.b == null or not G.b.ready_: await get_tree().process_frame
+	await wait(3)
+	check(G.b.hud.deploy.visible, "deploy screen open")
+	await shot("deploy")
+	G.b.me.wait_t = 0
+	G.b.hud.deploy.deploy()
+	await wait(1.0)
+	check(not G.b.me.dead, "player in the battle")
+	check(not G.b.hud.deploy.visible, "deploy screen closed")
+	await shot("city_me")
+	G.b.pilot.first = true
+	G.b.pilot.auto = {"btn": 2}
+	await wait(0.7)
+	await shot("city_fp")
+	G.main.stop()
+	await wait(0.4)
+	await shot("pause")
+	G.main.resume()
+	G.b.finish(0)
+	await wait(6.5)
+	await shot("end")
+	G.main.film(Data.CAMP[1].pre, "pre_1")
+	await wait(1)
+	await shot("film_a")
+	G.main.cine.next.emit()
+	await wait(1.5)
+	await shot("film_b")
+func t_lines() -> void:  # what the voices have to say: file, person, speed, pitch, text
+	var o: Array[String] = []
+	var d := ProjectSettings.globalize_path("res://sound/v/")
+	var tone := {"orin": [0.92, 1.0], "brakk": [0.95, 0.96], "nyx": [0.9, 1.0], "dross": [0.95, 0.92], "halcyon": [0.95, 1.06], "rhule": [0.95, 1.0]}
+	var put := func(k: String, who: String, t: String) -> void:
+		var h := ""
+		for x: String in Data.HEROES: if Data.HEROES[x].n.begins_with(who) or x == who.to_lower(): h = x
+		var q: Array = tone.get(h, [1.0, 1.0])
+		var p: int = Data.HEROES[h].v if h != "" else 100 if who == "Narrator" else 94
+		if h == "" and not who in ["Narrator", "Commander"]: print("WHO ", who)
+		o.append("%s%s.wav\t%d\t%.2f\t%.2f\t%s" % [d, k, p, q[0] if who != "Narrator" else 0.92, q[1], t])
+	for h: String in Data.HEROES: for i in Data.HEROES[h].lines.size(): put.call("%s_%d" % [h, i], h, Data.HEROES[h].lines[i])
+	for i in Data.CAMP.size():
+		for w: String in ["pre", "post"]: for k in Data.CAMP[i][w].size(): put.call("%s_%d_%d" % [w, i, k], Data.CAMP[i][w][k][0], Data.CAMP[i][w][k][1])
+		for k in Data.CAMP[i].get("mid", []).size(): put.call("mid_%d_%d" % [i, k], "Commander", str(Data.CAMP[i].mid[k]))
+	for q: Array in [["board_0", "Transports are away! Get aboard their flagship!"], ["board_1", "They are boarding our flagship! Everyone to the reactor!"], ["core", "Both generators are down! Now the reactor!"], ["shield_0", "Their shield is failing! Hit the flagship!"], ["shield_1", "Our shield is failing! Protect the flagship!"]]: put.call(q[0], "Commander", q[1])
+	for k in 2:
+		var f := FileAccess.open(OS.get_environment("SHOTS") + "/jobs%d.txt" % k, FileAccess.WRITE)
+		for i in o.size(): if i % 2 == k: f.store_string(o[i] + "\n")
+	print("INFO lines ", o.size())
+func t_nhost() -> void:
+	G.main.host({"mode": "supremacy", "map": "desert", "side": 0, "size": 8})
+	while G.b == null or not G.b.ready_: await get_tree().process_frame
+	var n: Net = G.b.net
+	for i in 200:
+		await wait(0.2)
+		if n.people.size() > 0 and n.people.values()[0].man != null and not n.people.values()[0].man.dead: break
+	check(n.people.size() == 1, "a guest has joined")
+	if n.people.is_empty(): return
+	var m: Soldier = n.people.values()[0].man
+	check(m != null and not m.dead, "the guest is in the battle")
+	if m == null: return
+	var p := m.global_position
+	await wait(4)
+	print("INFO guest on host at ", m.global_position, " moved ", m.global_position.distance_to(p), " side ", m.side, " gun ", m.gun, " fps ", Engine.get_frames_per_second())
+	check(m.global_position.distance_to(p) > 5, "the guest walks")
+	m.hurt(60, null, Vector3.ZERO)
+	await wait(2)
+	m.st.erase("invul")
+	m.hurt(9999, null, Vector3.ZERO)
+	check(m.dead, "the guest falls")
+	await wait(5)
+func t_njoin() -> void:
+	await wait(9)
+	var found := await Lobby.find(self)
+	check(found.size() == 1, "battle found in the network")
+	G.main.to_menu()
+	G.main.join("127.0.0.1")
+	for i in 200:
+		await wait(0.2)
+		if G.b and G.b.ready_ and G.b.me: break
+	check(G.b != null and G.b.me != null, "the guest has a fighter")
+	if G.b == null or G.b.me == null: return
+	var b := G.b
+	print("INFO side ", b.my_side, " me side ", b.me.side)
+	for i in 30:
+		await wait(0.2)
+		if b.me.wait_t <= 0: break
+	b.net.ask("assault", 0, null)
+	for i in 30:
+		await wait(0.2)
+		if not b.me.dead: break
+	check(not b.me.dead, "guest begins")
+	b.pilot.auto = {"mv": Vector2(0, 1), "btn": 8, "yaw": b.me.yaw}
+	await wait(3)
+	await shot("net_guest")
+	var alive := b.men.filter(func(m: Soldier) -> bool: return not m.dead).size()
+	print("INFO alive ", alive, " vehicles ", b.vehs.size(), " me ", b.me.global_position, " hp ", b.me.hp, " posts ", b.rules.posts.map(func(o: Dictionary) -> int: return o.own))
+	check(alive > 6, "others are seen")
+	var d := 0
+	for i in 40:
+		await wait(0.2)
+		if b.me.dead: d = 1
+		if d: break
+	check(d == 1, "the host decides about life")

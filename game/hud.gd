@@ -31,7 +31,7 @@ var seen := {}
 func _ready() -> void:
 	Ui.fonts()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(c)
 	c.draw.connect(_paint)

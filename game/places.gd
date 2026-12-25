@@ -348,7 +348,7 @@ func m_frost() -> void:
 	dust = Color(0.8, 0.85, 0.92)
 	light(Vector3(-24, 128, 0), Color(1.0, 0.86, 0.70), 1.9, Color(0.50, 0.64, 0.90), 0.75)
 	heaven({"top": Color(0.13, 0.27, 0.50), "hor": Color(0.68, 0.76, 0.86), "low": Color(0.7, 0.75, 0.82), "sunc": Color(1, 0.8, 0.55), "cloud": 0.55, "planet": Vector4(-0.6, 0.35, -0.7, 0.22), "pcol": Color(0.5, 0.6, 0.75), "pcol2": Color(0.8, 0.75, 0.7), "ring": 1.0, "war": 1.0})
-	fog(Color(0.66, 0.74, 0.85), 0.0045, 0.010)
+	fog(Color(0.66, 0.74, 0.85), 0.0025, 0.005)
 func m_jungle() -> void:
 	amp = 6.0
 	for p: Vector3 in posts: pad(p.x, p.z, 16, raw(p.x, p.z) * 0.5 + 0.6)
@@ -369,7 +369,7 @@ func m_jungle() -> void:
 	for i in 10:
 		var a := TAU * i / 10
 		column(on(cos(a) * 12, sin(a) * 12, -0.2), 0.7, rr(5, 7), G.STONE, Color(0.75, 0.85, 0.72), 0.0 if i % 3 else rr(0.4, 0.7))
-	strew(52, func(x: float, z: float) -> void: tree("giant", x, z, rr(0.75, 1.35)), 4.0)
+	strew(95, func(x: float, z: float) -> void: tree("giant", x, z, rr(0.6, 1.35)), 1.0)
 	strew(40, func(x: float, z: float) -> void: rock(x, z, rr(0.8, 3.2), G.ROCK, Color(0.6, 0.75, 0.6)))
 	strew(12, func(x: float, z: float) -> void: crates(x, z))
 	for i in 34:  # mushrooms that shine
@@ -391,9 +391,9 @@ func m_jungle() -> void:
 	tufts(5200, G.FERN, Color(0.7, 0.95, 0.8), 0.9, 2.2)
 	tufts(4200, G.TUFT, Color(0.22, 0.42, 0.22), 0.6, 1.3)
 	dust = Color(0.25, 0.28, 0.2)
-	light(Vector3(-52, 40, 0), Color(0.80, 0.95, 0.85), 1.1, Color(0.36, 0.55, 0.52), 0.75)
+	light(Vector3(-52, 40, 0), Color(0.95, 1.0, 0.85), 2.1, Color(0.46, 0.62, 0.56), 1.05)
 	heaven({"top": Color(0.10, 0.22, 0.26), "hor": Color(0.36, 0.50, 0.48), "low": Color(0.1, 0.15, 0.12), "sunc": Color(0.8, 1, 0.8), "cloud": 0.9, "cloudc": Color(0.55, 0.65, 0.65), "war": 0.6})
-	fog(Color(0.28, 0.42, 0.38), 0.012, 0.028)
+	fog(Color(0.36, 0.50, 0.44), 0.0055, 0.012)
 func m_desert() -> void:
 	amp = 4.0
 	no.frequency = 0.008
@@ -434,7 +434,7 @@ func m_desert() -> void:
 	dust = Color(0.72, 0.58, 0.42)
 	light(Vector3(-42, 215, 0), Color(1.0, 0.90, 0.72), 2.5, Color(0.75, 0.72, 0.72), 0.72)
 	heaven({"top": Color(0.20, 0.38, 0.62), "hor": Color(0.88, 0.76, 0.60), "low": Color(0.75, 0.6, 0.42), "sunc": Color(1, 0.9, 0.7), "cloud": 0.15, "planet": Vector4(0.7, 0.42, 0.4, 0.16), "pcol": Color(0.75, 0.5, 0.35), "pcol2": Color(0.55, 0.35, 0.3), "war": 0.7})
-	fog(Color(0.86, 0.72, 0.54), 0.004, 0.006)
+	fog(Color(0.86, 0.74, 0.58), 0.0016, 0.0025)
 func m_lava() -> void:
 	amp = 5.0
 	for p: Vector3 in posts: pad(p.x, p.z, 18, 3.0)
@@ -476,9 +476,9 @@ func m_lava() -> void:
 	strew(12, func(x: float, z: float) -> void: tree("dead", x, z, rr(0.8, 1.4)), 2.0)
 	for i in 14: lamp(Vector3(rr(-130, 130), 1.5, rr(-130, 130)), Color(1.0, 0.35, 0.08), 3, 22)
 	dust = Color(0.18, 0.15, 0.14)
-	light(Vector3(-30, 60, 0), Color(1.0, 0.55, 0.35), 1.25, Color(0.55, 0.32, 0.28), 0.8)
-	heaven({"top": Color(0.09, 0.05, 0.06), "hor": Color(0.62, 0.26, 0.13), "low": Color(0.5, 0.15, 0.05), "sunc": Color(1, 0.5, 0.25), "cloud": 0.8, "cloudc": Color(0.32, 0.22, 0.21), "war": 1.2})
-	fog(Color(0.42, 0.20, 0.13), 0.0075, 0.020)
+	light(Vector3(-38, 60, 0), Color(1.0, 0.72, 0.52), 2.6, Color(0.62, 0.48, 0.46), 1.5)
+	heaven({"top": Color(0.09, 0.05, 0.06), "hor": Color(0.72, 0.38, 0.22), "low": Color(0.5, 0.15, 0.05), "sunc": Color(1, 0.5, 0.25), "cloud": 0.8, "cloudc": Color(0.32, 0.22, 0.21), "war": 1.2})
+	fog(Color(0.42, 0.27, 0.21), 0.0030, 0.007)
 func m_city() -> void:
 	amp = 0.0
 	ring = 0.0
@@ -550,7 +550,7 @@ func m_city() -> void:
 		for z: float in [-1.0, 1.0]: B(g, 0, 6.3, z * 1.9, 50, 1.0, 0.15)
 		for k in 14: B(g, s * (26.0 - k * 0.0), 0.2 + k * 0.42, s * 3.0 + s * (14 - k) * 0.8 - s * 1.0, 3.0, 0.42, 0.85)
 	dust = Color(0.28, 0.3, 0.34)
-	light(Vector3(-55, 30, 0), Color(0.55, 0.65, 1.0), 0.55, Color(0.30, 0.36, 0.55), 0.85)
+	light(Vector3(-55, 30, 0), Color(0.55, 0.65, 1.0), 0.9, Color(0.36, 0.42, 0.60), 1.35)
 	heaven({"top": Color(0.015, 0.02, 0.05), "hor": Color(0.16, 0.13, 0.26), "low": Color(0.05, 0.05, 0.1), "sunc": Color(0.5, 0.6, 1), "cloud": 0.5, "cloudc": Color(0.16, 0.14, 0.22), "stars": 0.8, "planet": Vector4(0.3, 0.6, -0.7, 0.14), "pcol": Color(0.8, 0.75, 0.7), "pcol2": Color(0.5, 0.5, 0.6), "war": 1.2})
 	fog(Color(0.13, 0.13, 0.24), 0.006, 0.014)
 func m_coast() -> void:
@@ -818,5 +818,5 @@ func m_space() -> void:
 		vpads[s] = []
 		for i in 9: vpads[s].append([["fighter", "interceptor", "bomber"][i % 3], Vector3((i - 4) * 34, 20 + (i % 3) * 14, 640 * f), 0.0 if s == 0 else PI])
 	light(Vector3(-22, 58, 0), Color(1.0, 0.94, 0.86), 2.6, Color(0.30, 0.34, 0.50), 0.55)
-	heaven({"top": Color(0.004, 0.004, 0.010), "hor": Color(0, 0, 0), "cloud": -1.0, "stars": 1.0, "neb": Color(0.42, 0.12, 0.28), "neb2": Color(0.05, 0.25, 0.38), "planet": Vector4(0.55, -0.12, -0.75, 0.42), "pcol": Color(0.62, 0.42, 0.28), "pcol2": Color(0.35, 0.20, 0.22), "ring": 1.0, "sunc": Color(1, 0.93, 0.8), "war": 1.5})
+	heaven({"top": Color(0.004, 0.004, 0.010), "hor": Color(0, 0, 0), "cloud": -1.0, "stars": 1.0, "neb": Color(0.15, 0.045, 0.11), "neb2": Color(0.02, 0.09, 0.14), "planet": Vector4(0.55, -0.12, -0.75, 0.42), "pcol": Color(0.62, 0.42, 0.28), "pcol2": Color(0.35, 0.20, 0.22), "ring": 1.0, "sunc": Color(1, 0.93, 0.8), "war": 1.5})
 	fog(Color.BLACK, 0.0)

@@ -109,6 +109,7 @@ func start(c: Dictionary) -> void:
 	rules.begin()
 	done = 1.0
 	ready_ = true
+	if net and not net.host: net.arrived()
 func load_map(which: String) -> void:
 	done = 0.05
 	if map:
@@ -431,6 +432,7 @@ func blast(p: Vector3, r: float, d: float, who: Node, fall := 0.7, but: Vehicle 
 # ---------------------------------------------------------------- things thrown
 static var bmesh := {}
 func throw_(kind: String, p: Vector3, v: Vector3, who: Soldier, fuse := -1.0) -> void:
+	if net and net.guest(): return
 	var x := Bomb.new()
 	x.kind = kind
 	x.p = p
@@ -517,6 +519,7 @@ func _bombs(dt: float) -> void:
 			x.n.queue_free()
 			bombs.remove_at(i)
 func gadget(kind: String, p: Vector3, yaw: float, who: Soldier, life: float) -> void:
+	if net and net.guest(): return
 	var g := Gadget.new()
 	add_child(g)
 	p.y = ground(p + Vector3.UP * 0.5)
@@ -578,7 +581,7 @@ func got_in(s: Soldier, v: Vehicle) -> void:
 	elif v.k == "ship": Prog.earn("ship")
 	elif v.kind != "speeder": Prog.earn("tank")
 func pay(s: Soldier, n: int, why: String) -> void:
-	if s == null: return
+	if s == null or net and not net.host: return
 	s.score += n
 	s.bp += int(n * (1.25 if s.card("earn") else 1.0))
 	if s == me:
