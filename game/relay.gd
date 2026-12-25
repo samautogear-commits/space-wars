@@ -12,19 +12,20 @@ static func address(n: Node) -> String:  # where the meeting point is today, "" 
 	if test_url != "": return test_url
 	if G.testing(): return ""
 	if Time.get_ticks_msec() - known_t < 45000.0: return known
-	known_t = Time.get_ticks_msec()
 	var h := HTTPRequest.new()
-	h.timeout = 6.0
+	h.timeout = 12.0
 	h.body_size_limit = 4096
 	n.add_child(h)
 	var u := ""
 	if h.request(PLACE) == OK:
 		var r: Array = await h.request_completed
+		if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200: print("INFO address answer ", r[0], " ", r[1])
 		if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200:
 			var d: Variant = JSON.parse_string((r[3] as PackedByteArray).get_string_from_utf8())
 			if d is Dictionary and RegEx.create_from_string("^wss://[a-z0-9-]+\\.trycloudflare\\.com$").search(str(d.get("url", ""))): u = d.url
 	if is_instance_valid(h): h.queue_free()
 	known = u
+	known_t = Time.get_ticks_msec() - (0.0 if u != "" else 40000.0)  # after a miss ask again soon
 	return u
 func open(url: String) -> bool:
 	ws.inbound_buffer_size = 1 << 20
@@ -50,7 +51,16 @@ func poll() -> void:
 			var d: Variant = JSON.parse_string(p.get_string_from_utf8())
 			if d is Dictionary: news.append(d)
 		elif p.size() > 5: mail.append([p.decode_u32(0), p.slice(5)])
-func close() -> void: ws.close()
+static var leaving: Array = []  # [line, until when]: a goodbye needs a moment to get through
+func close() -> void:
+	tell({"t": "bye"})
+	ws.close()
+	leaving.append([ws, Time.get_ticks_msec() + 3000])
+static func tidy() -> void:
+	for i in range(leaving.size() - 1, -1, -1):
+		var w: WebSocketPeer = leaving[i][0]
+		w.poll()
+		if w.get_ready_state() == WebSocketPeer.STATE_CLOSED or Time.get_ticks_msec() > leaving[i][1]: leaving.remove_at(i)
 static func lobbies(n: Node) -> Variant:  # Array of open lobbies, or null when the meeting point is closed
 	var u := await address(n)
 	if u == "": return null

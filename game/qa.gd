@@ -318,6 +318,12 @@ func t_lines() -> void:  # what the voices have to say: file, person, speed, pit
 		for i in o.size(): if i % 2 == k: f.store_string(o[i] + "\n")
 	print("INFO lines ", o.size())
 func _lobby_host(url: String) -> void:  # a battle alone, then the switch in the pause menu
+	if url == "live":  # the real meeting point, found the way the game finds it
+		var q := G.qa
+		G.qa = ""
+		url = await Relay.address(self)
+		G.qa = q
+		check(url.begins_with("wss:"), "the address was found")
 	Relay.test_url = url
 	Lobby.far_only = url != ""
 	G.main.battle({"mode": "supremacy", "map": "desert", "side": 0, "size": 8, "mission": 0, "free": "assault"} if url == "" else {"mode": "assault", "map": Data.MODES.assault.maps[0], "side": 0, "size": 8})
@@ -358,6 +364,12 @@ func _lobby_host(url: String) -> void:  # a battle alone, then the switch in the
 	await wait(1.5)
 	check(G.b.net != null, "and can be opened again")
 func _lobby_join(url: String) -> void:
+	if url == "live":  # the real meeting point, found the way the game finds it
+		var q := G.qa
+		G.qa = ""
+		url = await Relay.address(self)
+		G.qa = q
+		check(url.begins_with("wss:"), "the address was found")
 	Relay.test_url = url
 	Lobby.far_only = url != ""
 	G.main.to_menu()
@@ -401,8 +413,20 @@ func _lobby_join(url: String) -> void:
 	check(G.main.b == null and G.main.menu != null, "lobby closed: back in the menu")
 func t_lhost() -> void: await _lobby_host("")
 func t_ljoin() -> void: await _lobby_join("")
-func t_rhost() -> void: await _lobby_host("ws://127.0.0.1:%d" % Server.PORT)
-func t_rjoin() -> void: await _lobby_join("ws://127.0.0.1:%d" % Server.PORT)
+func t_addr() -> void:  # finds the meeting point several times, the way the game does
+	G.qa = ""
+	var n := 0
+	for i in 5:
+		Relay.known_t = -1e9
+		var t := Time.get_ticks_msec()
+		var u := await Relay.address(self)
+		if u != "": n += 1
+		print("INFO ", u.length(), " letters in ", Time.get_ticks_msec() - t, " ms")
+		await wait(1)
+	G.qa = "addr"
+	check(n >= 4, "address found %d of 5 times" % n)
+func t_rhost() -> void: await _lobby_host(OS.get_environment("SW_URL") if OS.get_environment("SW_URL") != "" else "ws://127.0.0.1:%d" % Server.PORT)
+func t_rjoin() -> void: await _lobby_join(OS.get_environment("SW_URL") if OS.get_environment("SW_URL") != "" else "ws://127.0.0.1:%d" % Server.PORT)
 func t_update() -> void:  # the real way from GitHub, into a test folder
 	var u := Updater.new()
 	G.main.up = u

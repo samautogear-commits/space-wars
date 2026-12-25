@@ -1,5 +1,5 @@
 SPACE WARS - Battle for the Helion Reach
-version 1.2.0
+version 1.2.2
 
 START
 Double click "Space Wars" on the desktop. Or SpaceWars.exe in this folder.

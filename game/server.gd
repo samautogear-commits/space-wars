@@ -1,13 +1,14 @@
 class_name Server extends Node
 # The meeting point, started with:  SpaceWars.exe --headless -- --server
 # Keeps the list of open lobbies and hands parcels between a host and its guests. It never looks into them and listens only on this computer.
-const PORT := 47630
+static var PORT := 47630 if OS.get_environment("SW_PORT") == "" else int(OS.get_environment("SW_PORT"))
 const MAX_CLIENTS := 160
 const MAX_ROOMS := 60
 var tcp := TCPServer.new()
 var cl := {}      # number -> {ws, room, host, born, bytes, tick, ok}
 var rooms := {}   # number of the host -> {info, guests}
 var next := 100
+var leaving: Array = []  # [line, until when]
 func _ready() -> void:
 	var e := tcp.listen(PORT, "127.0.0.1")
 	print("SERVER ", "open" if e == OK else "port in use")
@@ -28,13 +29,16 @@ func _process(_dt: float) -> void:
 		if w.accept_stream(s) != OK: continue
 		next += 1
 		cl[next] = {"ws": w, "room": 0, "host": false, "born": now, "bytes": 0, "tick": now}
+	for i in range(leaving.size() - 1, -1, -1):
+		leaving[i][0].poll()
+		if leaving[i][0].get_ready_state() == WebSocketPeer.STATE_CLOSED or now > leaving[i][1]: leaving.remove_at(i)
 	for id: int in cl.keys():
 		if not cl.has(id): continue
 		var c: Dictionary = cl[id]
 		var w: WebSocketPeer = c.ws
 		w.poll()
 		var st := w.get_ready_state()
-		if st == WebSocketPeer.STATE_CLOSED or c.room == 0 and now - c.born > 20000:
+		if st == WebSocketPeer.STATE_CLOSED or c.room == 0 and now - c.born > 20000 or c.get("beat", now) < now - 45000:
 			_gone(id)
 			continue
 		if now - c.tick > 1000:
@@ -76,6 +80,8 @@ func _word(id: int, c: Dictionary, p: PackedByteArray) -> void:
 			c.host = true
 			rooms[id] = {"info": clean(d.get("info")), "guests": []}
 			_tell(id, {"t": "open"})
+		"beat": c["beat"] = Time.get_ticks_msec()
+		"bye": _gone(id)
 		"info": if c.host: rooms[id].info = clean(d.get("info"))
 		"join":
 			var x: Variant = d.get("id", 0)
@@ -104,6 +110,7 @@ func _gone(id: int) -> void:
 	var c: Dictionary = cl[id]
 	cl.erase(id)
 	c.ws.close()
+	leaving.append([c.ws, Time.get_ticks_msec() + 3000])
 	if c.host:
 		var l: Array = rooms[id].guests
 		rooms.erase(id)

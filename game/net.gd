@@ -35,6 +35,7 @@ var told := ""
 var why := "Connecting ..."
 var code := "%08x" % randi()
 var barred := {}
+var beat_t := 0.0
 func open_host(c: Dictionary) -> Error:
 	host = true
 	cfg = c
@@ -60,6 +61,11 @@ func _dial() -> void:  # the host puts its lobby on the list
 	relay = Relay.new()
 	relay.host = true
 	if not relay.open(u): relay = null
+func _beat(dt: float) -> void:  # a sign of life, so that the meeting point knows who is gone
+	beat_t -= dt
+	if beat_t > 0 or relay == null: return
+	beat_t = 5.0
+	relay.tell({"t": "beat"})
 func _far_host(dt: float) -> void:
 	if relay == null:
 		dial_t -= dt
@@ -175,6 +181,7 @@ func _process(dt: float) -> void:
 	asked -= dt
 	if host and b: _far_host(dt)
 	elif relay: _far_guest()
+	_beat(dt)
 	if peer: peer.poll()
 	while peer and peer.get_available_packet_count() > 0:
 		var who := peer.get_packet_peer()

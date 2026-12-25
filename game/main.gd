@@ -36,6 +36,11 @@ func _ready() -> void:
 func _notification(w: int) -> void: if w == NOTIFICATION_WM_CLOSE_REQUEST: leave()
 func leave() -> void:
 	G.save_all()
+	if b and b.net:
+		b.net.close()
+		for i in 20:
+			Relay.tidy()
+			await get_tree().create_timer(0.02).timeout
 	get_tree().quit()
 func to_menu(said := "") -> void:
 	get_tree().paused = false
@@ -145,6 +150,7 @@ func join(ip: String, id := 0, who := "") -> void:  # an address in the own netw
 	remove_child(n)
 	battle(c, n)
 func _process(dt: float) -> void:
+	Relay.tidy()
 	if b == null or not b.ready_ or load_ or cine: return
 	if b.over_t > 0:
 		ended += dt

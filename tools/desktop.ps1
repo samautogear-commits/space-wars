@@ -1,7 +1,7 @@
 # a fresh desktop icon for every version, the older ones of this game go away.  usage: desktop.ps1 1.1.0
 param([Parameter(Mandatory)][string]$V,[switch]$IconOnly)
 Add-Type -AssemblyName System.Drawing
-$d=(Resolve-Path "$PSScriptRoot\..\dist\SpaceWars").Path; $src=[Drawing.Image]::FromFile((Resolve-Path "$PSScriptRoot\..\game\icon.png").Path); $ico="$d\SpaceWars-$V.ico"
+$d=@("stage\SpaceWars","SpaceWars-$V") | ForEach-Object { "$PSScriptRoot\..\dist\$_" } | Where-Object { Test-Path $_ } | Select-Object -First 1; $d=(Resolve-Path $d).Path; $src=[Drawing.Image]::FromFile((Resolve-Path "$PSScriptRoot\..\game\icon.png").Path); $ico="$d\SpaceWars-$V.ico"
 $hue=([version]$V).Major*70+([version]$V).Minor*47+([version]$V).Build*23   # another colour for every version
 function Get-Hue([double]$h){ $h=($h%360)/60; $x=[int](255*(1-[math]::Abs($h%2-1))); switch([math]::Floor($h)){0{$c=255,$x,0}1{$c=$x,255,0}2{$c=0,255,$x}3{$c=0,$x,255}4{$c=$x,0,255}default{$c=255,0,$x}}; [Drawing.Color]::FromArgb(255,[int]($c[0]*.8+40),[int]($c[1]*.8+40),[int]($c[2]*.8+40)) }
 $col=Get-Hue $hue; $png=@()
