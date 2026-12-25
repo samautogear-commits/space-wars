@@ -814,3 +814,21 @@ func t_holdc() -> void:  # just as in modea, but telling more
 		var o := ""
 		for m in b.men: if not m.dead: o += "%d:%.0f " % [m.side, m.global_position.distance_to(b.rules.posts[b.rules.zone].p)]
 		print("INFO holdc real %.1f s, battle clock %.1f zone %d t %.1f score %s, metres to the zone: %s" % [(Time.get_ticks_msec() - g0[0]) / 1000.0, 80.0 - b.rules.zone_t, b.rules.zone, b.rules.zone_t, str(b.rules.score), o])
+func _speed(sets: Array, map := "jungle") -> void:
+	var b := await fight(map, "supremacy", 20)
+	b.me.wait_t = 0
+	b.rules.deploy(b.me, "assault", 0)
+	b.me.hp = 1e9
+	b.pilot.auto = {"mv": Vector2(0, 1), "btn": 8, "yaw": b.me.yaw}
+	for q: int in sets:
+		Look.preset(q)
+		Look.apply(get_viewport(), b.map.env, b.map.sun)
+		await wait(5)
+		var f0 := Engine.get_frames_drawn()
+		var t0 := Time.get_ticks_msec()
+		await wait(4)
+		var vp := get_viewport()
+		print("INFO speed %s %s window %s scale %.2f fps %.1f gpu %.1f ms" % [map, Look.SETS[q], str(DisplayServer.window_get_size()), vp.scaling_3d_scale, (Engine.get_frames_drawn() - f0) * 1000.0 / (Time.get_ticks_msec() - t0), RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())])
+		await shot("speed_%d" % q)
+func t_speeds() -> void: await _speed([0, 1, 2, 3, 4])
+func t_speedw() -> void: await _speed([2, 1])
