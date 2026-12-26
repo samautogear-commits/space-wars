@@ -1,5 +1,5 @@
 class_name Soldier extends CharacterBody3D
-# One fighter: trooper or hero, moved by the player, by the computer or by somebody on the net. All of them follow the same rules.
+# One fighter: soldier or champion, moved by the player, by the computer or by somebody on the net. All of them follow the same rules.
 enum {FIRE = 1, AIM = 2, JUMP = 4, SPRINT = 8, CROUCH = 16, ROLL = 32, MELEE = 64, AB1 = 128, AB2 = 256, AB3 = 512, ULT = 1024, USE = 2048, COOL = 4096, EMOTE = 8192}
 const BLADES := ["blade", "staff", "twinblade"]
 var id := 0

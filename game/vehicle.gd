@@ -1,5 +1,5 @@
 class_name Vehicle extends CharacterBody3D
-# Everything one can sit in: hover tanks, walkers on two and four legs, speeders, carriers, fighters, bombers, and the ships of the line.
+# Everything one can sit in: hover tanks, walkers on two and four legs, skimmers, carriers, fighters, bombers, and the ships of the line.
 const RAD := {"tank": 4.0, "strider": 3.2, "colossus": 7.5, "speeder": 1.8, "carrier": 5.0, "fighter": 4.5, "interceptor": 3.6, "bomber": 7.0, "capital": 95.0}
 const CAM := {"tank": [11.0, 4.2], "strider": [12.0, 7.5], "colossus": [24.0, 15.0], "speeder": [5.5, 2.0], "carrier": [13.0, 5.0], "fighter": [15.0, 3.2], "interceptor": [13.0, 2.8], "bomber": [20.0, 4.5], "capital": [190.0, 55.0]}
 const EYE := {"tank": Vector3(0, 2.7, -0.4), "strider": Vector3(0, 5.6, -2.05), "colossus": Vector3(0, 12.6, -7.6), "speeder": Vector3(0, 1.75, 0.1), "carrier": Vector3(0, 3.1, -4.0), "fighter": Vector3(0, 0.95, -1.3), "interceptor": Vector3(0, 0.75, -0.9), "bomber": Vector3(0, 1.1, -4.3), "capital": Vector3(0, 26, 38)}
