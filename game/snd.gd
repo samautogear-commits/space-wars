@@ -89,6 +89,7 @@ func at(k: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if s == null: return
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(p) if cam else 0.0
+	if k in ["boom1", "boom2"]: db -= 8.0  # blasts must not cover everything else
 	var big := k in ["boom1", "boom2", "cannon", "horn", "stomp"]
 	if d > (240 if big else 95): return
 	if clock - float(last.get(k, -1.0)) < 0.025 and d > 8: return  # not the same thing twenty times at once
@@ -103,6 +104,7 @@ func at(k: String, p: Vector3, db := 0.0, pitch := 1.0) -> void:
 	q.stream = s
 	q.global_position = p
 	q.volume_db = db
+	q.max_db = -6.0 if k in ["boom1", "boom2"] else 3.0
 	q.unit_size = 24.0 if big else 9.0
 	q.pitch_scale = maxf(0.1, pitch * lerpf(1.0, Engine.time_scale, 0.4))
 	q.play()
