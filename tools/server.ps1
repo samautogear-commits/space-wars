@@ -1,14 +1,14 @@
-# Space Wars: keeps the internet list of open lobbies running on this PC, through a Cloudflare tunnel.
+# Galactic Overrun: keeps the internet list of open lobbies running on this PC, through a Cloudflare tunnel.
 # The tunnel hides this PC's own internet address; no router or firewall setting is changed.
 # The window shows how it is going. Closing the window stops the server and the tunnel.
-param([string]$Game="$PSScriptRoot\..\dist\server\SpaceWars.exe",[string]$Tunnel="$PSScriptRoot\..\..\work\server-run\cloudflared.exe",[string]$Repo='samautogear-commits/space-wars')
+param([string]$Game="$PSScriptRoot\..\dist\server\GalacticOverrun.exe",[string]$Tunnel="$PSScriptRoot\..\..\work\server-run\cloudflared.exe",[string]$Repo='samautogear-commits/space-wars')
 $env:Path+=";$env:ProgramFiles\GitHub CLI;$env:LOCALAPPDATA\Programs\GitHub CLI"
-$Host.UI.RawUI.WindowTitle='Space Wars Server'
+$Host.UI.RawUI.WindowTitle='Galactic Overrun Server'
 $ErrorActionPreference='Continue'
 $run="$PSScriptRoot\..\dist\server"; $log="$run\host.log"; $out="$run\tunnel.log"
 function Write-Line($t){ Write-Host "  $(Get-Date -Format 'HH:mm')  $t"; "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $t" | Add-Content $log -Encoding utf8 }
 # Only one copy at a time.
-$first=$false; $lock=New-Object Threading.Mutex($true,'Local\SpaceWarsHost',[ref]$first); if(-not $first){ Write-Host "`n  The server is already running in another window."; Start-Sleep 6; return }
+$first=$false; $lock=New-Object Threading.Mutex($true,'Local\GalacticOverrunHost',[ref]$first); if(-not $first){ Write-Host "`n  The server is already running in another window."; Start-Sleep 6; return }
 function Publish-Address($url){
   # Posts where the server is on its own small branch, under the public no-reply name.
   $env:GH_PROMPT_DISABLED='1'
@@ -37,7 +37,7 @@ static IntPtr Make(){var j=CreateJobObject(IntPtr.Zero,null);int n=IntPtr.Size==
 public static bool Tie(IntPtr p){return AssignProcessToJobObject(job,p);}
 }
 '@
-Write-Host "`n  SPACE WARS SERVER`n  Keep this window open while you play. Closing it turns the server off.`n"
+Write-Host "`n  GALACTIC OVERRUN SERVER`n  Keep this window open while you play. Closing it turns the server off.`n"
 $world=$null; $pipe=$null; $said=''
 try{
   while($true){

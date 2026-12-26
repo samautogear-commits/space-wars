@@ -1,4 +1,4 @@
-// The music of Space Wars. All synthesised here: strings, horns, choir, drums and a few old synthesisers.
+// The music of Galactic Overrun. All synthesised here: strings, horns, choir, drums and a few old synthesisers.
 using System; using System.IO; using System.Collections.Generic; using System.Threading.Tasks;
 public class Mus {
   const int SR=32000; static string dir;

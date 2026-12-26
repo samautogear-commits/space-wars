@@ -1,5 +1,5 @@
 class_name Server extends Node
-# The meeting point, started with:  SpaceWars.exe --headless -- --server
+# The meeting point, started with:  GalacticOverrun.exe --headless -- --server
 # Keeps the list of open lobbies and hands parcels between a host and its guests. It never looks into them and listens only on this computer.
 static var PORT := 47630 if OS.get_environment("SW_PORT") == "" else int(OS.get_environment("SW_PORT"))
 const MAX_CLIENTS := 160

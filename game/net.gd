@@ -188,7 +188,7 @@ func _process(dt: float) -> void:
 		_open_parcel(who, peer.get_packet())
 	if call_:
 		while call_.get_available_packet_count() > 0:
-			if call_.get_packet().get_string_from_utf8() != "SPACEWARS?": continue
+			if call_.get_packet().get_string_from_utf8() != "GALACTICOVERRUN?": continue
 			call_.set_dest_address(call_.get_packet_ip(), call_.get_packet_port())
 			call_.put_packet(var_to_bytes(card().merged({"port": PORT})))
 	if gone and not host and b and G.main.b == b:

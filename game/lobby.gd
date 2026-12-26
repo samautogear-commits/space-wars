@@ -9,7 +9,7 @@ static func find(n: Node) -> Array:
 	if u.bind(0) != OK: return []
 	for ip: String in ["255.255.255.255", "127.0.0.1"]:
 		u.set_dest_address(ip, FIND)
-		u.put_packet("SPACEWARS?".to_utf8_buffer())
+		u.put_packet("GALACTICOVERRUN?".to_utf8_buffer())
 	var out := []
 	for i in 25:
 		await n.get_tree().create_timer(0.06).timeout

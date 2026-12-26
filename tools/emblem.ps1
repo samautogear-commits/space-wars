@@ -1,4 +1,4 @@
-# the icon of Space Wars: a ringed world between a teal and a red bolt.  Writes icon.png and icon.ico into the game
+# the icon of Galactic Overrun: a ringed world between a teal and a red bolt.  Writes icon.png and icon.ico into the game
 Add-Type -AssemblyName System.Drawing
 $game=(Resolve-Path "$PSScriptRoot\..\game").Path; $S=1024
 $b=New-Object Drawing.Bitmap $S,$S; $g=[Drawing.Graphics]::FromImage($b); $g.SmoothingMode='AntiAlias'

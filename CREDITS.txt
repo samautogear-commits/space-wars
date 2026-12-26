@@ -1,4 +1,4 @@
-Space Wars. World, people, ships, pictures, sounds and music were made for this game by its own programs in the folder "tools".
+Galactic Overrun. World, people, ships, pictures, sounds and music were made for this game by its own programs in the folder "tools".
 Engine: Godot Engine 4.8, MIT License, https://godotengine.org/license
 The human body shape comes from the same author's game Drakvarn.
 Voices were spoken by a computer:

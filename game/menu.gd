@@ -172,11 +172,11 @@ func home() -> void:
 	v.add_theme_constant_override("separation", 9)
 	v.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	m.add_child(v)
-	var tt := Ui.lab("SPACE WARS", 92, Color(0.93, 0.98, 1), true)
+	var tt := Ui.lab("GALACTIC OVERRUN", 92, Color(0.93, 0.98, 1), true)
 	tt.add_theme_constant_override("shadow_offset_y", 4)
 	tt.add_theme_color_override("font_shadow_color", Color(0.1, 0.5, 0.8, 0.7))
 	v.add_child(tt)
-	v.add_child(Ui.lab("Battle for the Helion Reach", 24, Ui.GOLD))
+	v.add_child(Ui.lab("The galaxy has been overrun. Take it back.", 24, Ui.GOLD))
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 24
 	v.add_child(gap)

@@ -1,7 +1,7 @@
 class_name Updater extends Node
 # The Update button: asks GitHub for the newest version, brings it, checks it, puts it in its own folder beside this one, closes the game and opens the new one.
 const REPO := "samautogear-commits/space-wars"
-const TAKE := ["SpaceWars.exe", "SpaceWars.pck", "GUIDE.txt", "CREDITS.txt"]
+const TAKE := ["GalacticOverrun.exe", "GalacticOverrun.pck", "GUIDE.txt", "CREDITS.txt"]
 var say := ""          # what the menu shows
 var part := -1.0       # 0 to 1 while something comes in, below 0 otherwise
 var busy := false
@@ -42,7 +42,7 @@ func _ask(url: String, file := "") -> Array:
 	h.timeout = 0.0 if file != "" else 20.0
 	if file != "": h.download_file = file
 	add_child(h)
-	var e := h.request(url, ["User-Agent: SpaceWars-Updater", "Accept: application/vnd.github+json" if file == "" else "Accept: application/octet-stream"])
+	var e := h.request(url, ["User-Agent: GalacticOverrun-Updater", "Accept: application/vnd.github+json" if file == "" else "Accept: application/octet-stream"])
 	var r: Array = [HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray()]
 	if e == OK:
 		var got := []
@@ -76,7 +76,7 @@ func _run() -> void:
 		say = "You have the newest version, %s." % version()
 		return
 	var a := {}
-	for q: Variant in d.get("assets", []): if q is Dictionary and q.get("name", "") == "SpaceWars-%s.zip" % v: a = q
+	for q: Variant in d.get("assets", []): if q is Dictionary and q.get("name", "") == "GalacticOverrun-%s.zip" % v: a = q
 	var url := str(a.get("browser_download_url", ""))
 	var sum := str(a.get("digest", ""))
 	if not url.begins_with("https://github.com/%s/releases/download/" % REPO) or not sum.begins_with("sha256:"):
@@ -85,8 +85,8 @@ func _run() -> void:
 	var to := where if where != "" else OS.get_executable_path().get_base_dir().get_base_dir()
 	if not _can_write(to): to = OS.get_user_data_dir() + "/versions"
 	DirAccess.make_dir_recursive_absolute(to)
-	var home := to + "/SpaceWars-" + v
-	if not FileAccess.file_exists(home + "/SpaceWars.exe") or not FileAccess.file_exists(home + "/SpaceWars.pck"):
+	var home := to + "/GalacticOverrun-" + v
+	if not FileAccess.file_exists(home + "/GalacticOverrun.exe") or not FileAccess.file_exists(home + "/GalacticOverrun.pck"):
 		size_ = int(a.get("size", 0))
 		var disk := DirAccess.open(to)
 		if disk and disk.get_space_left() < size_ * 3:
@@ -112,7 +112,7 @@ func _run() -> void:
 		if bad != "":
 			say = bad
 			return
-	ready_exe = home + "/SpaceWars.exe"
+	ready_exe = home + "/GalacticOverrun.exe"
 	say = "Version %s is installed." % v
 	if where == "" and OS.has_feature("template"): _icon(home, v)
 	while G.main.b != null or G.main.load_ != null: await get_tree().process_frame  # never in the middle of a battle
@@ -146,13 +146,13 @@ static func _unpack(zip: String, sum: String, home: String, v: String) -> String
 	for p in z.get_files():
 		var q := p.replace("\\", "/")
 		var nm := q.get_file()
-		if q != "SpaceWars/" + nm or not (nm in TAKE or nm == "SpaceWars-%s.ico" % v): continue  # only these, only from the top
+		if q != "GalacticOverrun/" + nm or not (nm in TAKE or nm == "GalacticOverrun-%s.ico" % v): continue  # only these, only from the top
 		var o := FileAccess.open(tmp + "/" + nm, FileAccess.WRITE)
 		if o == null: return "The new version could not be written to the disk."
 		var d := z.read_file(p)
 		if d.is_empty() or not o.store_buffer(d): return "The new version could not be written to the disk."
 		o.close()
-		if nm in ["SpaceWars.exe", "SpaceWars.pck"]: n += 1
+		if nm in ["GalacticOverrun.exe", "GalacticOverrun.pck"]: n += 1
 	z.close()
 	if n < 2: return "The new version is not complete."
 	if DirAccess.dir_exists_absolute(home): return "The folder %s is in the way." % home
@@ -160,9 +160,9 @@ static func _unpack(zip: String, sum: String, home: String, v: String) -> String
 func _icon(home: String, v: String) -> void:  # desktop icons that open this version open the new one from now on
 	OS.set_environment("SW_OLD", OS.get_executable_path().replace("/", "\\"))
 	OS.set_environment("SW_NEW", ready_exe.replace("/", "\\"))
-	OS.set_environment("SW_ICO", (home + "/SpaceWars-%s.ico" % v).replace("/", "\\") if FileAccess.file_exists(home + "/SpaceWars-%s.ico" % v) else ready_exe.replace("/", "\\"))
+	OS.set_environment("SW_ICO", (home + "/GalacticOverrun-%s.ico" % v).replace("/", "\\") if FileAccess.file_exists(home + "/GalacticOverrun-%s.ico" % v) else ready_exe.replace("/", "\\"))
 	OS.set_environment("SW_V", v)
-	var s := "$k=[Environment]::GetFolderPath('Desktop'); $w=New-Object -ComObject WScript.Shell; $o=@(Get-ChildItem $k -Filter 'Space Wars*.lnk' | Where-Object { $w.CreateShortcut($_.FullName).TargetPath -eq $env:SW_OLD }); if($o.Count){ $p=Join-Path $k ('Space Wars '+$env:SW_V+'.lnk'); $l=$w.CreateShortcut($p); $l.TargetPath=$env:SW_NEW; $l.WorkingDirectory=Split-Path $env:SW_NEW; $l.IconLocation=$env:SW_ICO+',0'; $l.Description='Space Wars '+$env:SW_V; $l.Save(); if(Test-Path $p){ $o | Where-Object { $_.FullName -ne $p } | ForEach-Object { Remove-Item $_.FullName } } }"
+	var s := "$k=[Environment]::GetFolderPath('Desktop'); $w=New-Object -ComObject WScript.Shell; $o=@(Get-ChildItem $k -Filter 'Galactic Overrun*.lnk' | Where-Object { $w.CreateShortcut($_.FullName).TargetPath -eq $env:SW_OLD }); if($o.Count){ $p=Join-Path $k ('Galactic Overrun '+$env:SW_V+'.lnk'); $l=$w.CreateShortcut($p); $l.TargetPath=$env:SW_NEW; $l.WorkingDirectory=Split-Path $env:SW_NEW; $l.IconLocation=$env:SW_ICO+',0'; $l.Description='Galactic Overrun '+$env:SW_V; $l.Save(); if(Test-Path $p){ $o | Where-Object { $_.FullName -ne $p } | ForEach-Object { Remove-Item $_.FullName } } }"
 	OS.create_process("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", s])
 func _process(_dt: float) -> void:
 	if h and h.download_file != "" and size_ > 0:

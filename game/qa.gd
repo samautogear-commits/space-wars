@@ -1,5 +1,5 @@
 class_name Qa extends Node
-# Tests.  SpaceWars.exe -- --qa=<scene>.  They never catch the mouse and write only into the folder that APPDATA points to.
+# Tests.  GalacticOverrun.exe -- --qa=<scene>.  They never catch the mouse and write only into the folder that APPDATA points to.
 var fails := 0
 func _ready() -> void:
 	await get_tree().process_frame
@@ -460,7 +460,7 @@ func t_update() -> void:  # the real way from GitHub, into a test folder
 		if not u.busy: break
 	print("INFO ", u.say, "  ", u.ready_exe.get_file())
 	check(mid, "progress is shown")
-	check(FileAccess.file_exists(u.ready_exe) and FileAccess.file_exists(u.ready_exe.get_base_dir() + "/SpaceWars.pck"), "the new version is installed")
+	check(FileAccess.file_exists(u.ready_exe) and FileAccess.file_exists(u.ready_exe.get_base_dir() + "/GalacticOverrun.pck"), "the new version is installed")
 	check(u.say.begins_with("Opening"), "the new version was opened")
 	await shot("update_done")
 	var bad := Updater._unpack(u.ready_exe, "00", u.where + "/x", "1.0.0")
