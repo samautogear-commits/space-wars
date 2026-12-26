@@ -6,7 +6,7 @@ var id := 0
 var side := 0
 var cls := "assault"
 var hero := ""
-var name_ := "Trooper"
+var name_ := "Soldier"
 var human := false     # moved by hand, here or far away
 var peer := 0          # who on the net
 var brain: Brain

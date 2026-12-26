@@ -215,9 +215,9 @@ func _self(S: Vector2, m: Soldier) -> void:
 	if v: st = v.boost
 	Ui.bar(c, Rect2(x + 18, y + 52, w - 39, 4), st, Color(0.7, 0.75, 0.8, 0.9))
 	if m.hero != "" and Data.HEROES[m.hero].get("jet", false): Ui.bar(c, Rect2(x + 18, y + 59, w - 39, 3), m.fuel, Color(1, 0.6, 0.25))
-	var gn: String = Data.GUNS[m.gun].n if Data.GUNS.has(m.gun) else {"blade": "Plasma blade", "staff": "Storm staff", "twinblade": "Twin blade", "orb": "Star fire"}.get(m.gun, "")
+	var gn: String = Data.GUNS[m.gun].n if Data.GUNS.has(m.gun) else {"blade": "Sun blade", "staff": "Storm staff", "twinblade": "Crescent blade", "orb": "Star fire"}.get(m.gun, "")
 	Ui.text(c, Vector2(x + 18, y + 80), gn if v == null else ("Fire · Rockets · Repair"), 14, Color(1, 1, 1, 0.7))
-	Ui.text(c, Vector2(x + w - 16, y + 80), "%d BP" % m.bp, 15, Ui.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	Ui.text(c, Vector2(x + w - 16, y + 80), "%d VP" % m.bp, 15, Ui.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	var L: Array = m.ab.duplicate() if v == null else ["rockets" if v.kind != "bomber" else "bombs", "heal", ""]
 	for i in 3:
 		if L[i] == "": continue
@@ -335,7 +335,7 @@ func _top(S: Vector2) -> void:
 		match r.mode:
 			"coop": a = "Wave %d of 8     Lives %d     Enemies %d" % [r.wave, r.lives[0], r.wave_n + G.b.men.filter(func(m: Soldier) -> bool: return m.side == 1 and (not m.dead or m.wait_t < 900)).size()]
 			"stars": a = ""
-			_: a = "%s: %d reinforcements" % ["Your side" if r.att == me_ else "Attackers", maxi(0, r.lives[r.att])]
+			_: a = "%s: %d fresh soldiers" % ["Your side" if r.att == me_ else "Attackers", maxi(0, r.lives[r.att])]
 		if a != "":
 			Ui.panel(c, Rect2(x - 210, 14, 420, 38))
 			Ui.text(c, Vector2(x, 40), a, 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, true)

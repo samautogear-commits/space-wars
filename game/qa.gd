@@ -651,7 +651,7 @@ func t_modeb() -> void:
 func t_modec() -> void:
 	var b := await _run("lava", "assault", 14, {"watch": true}, 22, func(_x: Battle) -> void: pass)
 	print("INFO deaths ", [0, 1].map(func(s: int) -> int: return b.men.reduce(func(a: int, m: Soldier) -> int: return a + (m.deaths if m.side == s else 0), 0)))
-	check(b.rules.lives[b.rules.att] < 70, "reinforcements fall")
+	check(b.rules.lives[b.rules.att] < 70, "fresh soldiers fall")
 	b.rules.posts[2].own = b.rules.att
 	for p in b.map.props: if p.kind == "gen" and not p.gone: p.burst(null)
 	await wait(2)

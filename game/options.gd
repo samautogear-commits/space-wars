@@ -113,7 +113,7 @@ func go(i: int) -> void:
 				_look())
 			body.add_child(Ui.lab("Some details change fully in the next battle.", 14, Color(1, 1, 1, 0.55)))
 		2:
-			pick("Difficulty", ["Recruit", "Soldier", "Veteran", "Legend"], c.diff, func(v: int) -> void: c.diff = v)
+			pick("Difficulty", ["Recruit", "Soldier", "Old hand", "Legend"], c.diff, func(v: int) -> void: c.diff = v)
 			pick("View", ["First person", "Third person"], int(c.third), func(v: int) -> void: c.third = v == 1)
 			slide("Mouse speed", "sens", 0.2, 3.0, 0.05)
 			slide("Pad speed", "pad_sens", 0.2, 3.0, 0.05)

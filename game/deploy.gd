@@ -38,7 +38,7 @@ func _ready() -> void:
 	var th := HBoxContainer.new()
 	l.add_child(th)
 	for i in 3:
-		var b := Ui.btn(["Troopers", "Heroes", "Vehicles"][i], func() -> void:
+		var b := Ui.btn(["Soldiers", "Champions", "Vehicles"][i], func() -> void:
 			tab = i
 			fill(), 18, 168)
 		b.toggle_mode = true
@@ -98,7 +98,7 @@ func fill() -> void:
 	for k: String in l:
 		var c := G.b.rules.cost(G.b.me, k)
 		var d: Dictionary = Data.CLASSES.get(k, Data.HEROES.get(k, Data.VEH.get(k, {})))
-		var b := Ui.btn("%s\n%s" % [d.n, "Not in this battle" if c < 0 else "Free" if c == 0 else "%d battle points" % c], func() -> void:
+		var b := Ui.btn("%s\n%s" % [d.n, "Not in this battle" if c < 0 else "Free" if c == 0 else "%d valour points" % c], func() -> void:
 			pick = k
 			show_(), 17, 254)
 		b.custom_minimum_size.y = 62
@@ -160,7 +160,7 @@ func _process(_dt: float) -> void:
 	var c := b.rules.cost(b.me, pick)
 	go_.disabled = b.me.wait_t > 0 or c < 0 or b.me.bp < c
 	go_.text = "DEPLOY" if b.me.wait_t <= 0 else "READY IN %d" % ceili(b.me.wait_t)
-	msg.text = "You have %d battle points" % b.me.bp if c <= b.me.bp else "%d more battle points needed" % (c - b.me.bp)
+	msg.text = "You have %d valour points" % b.me.bp if c <= b.me.bp else "%d more valour points needed" % (c - b.me.bp)
 func deploy() -> void:
 	var b := G.b
 	var e := b.rules.deploy(b.me, pick, at, mate) if b.net == null or b.net.host else b.net.ask(pick, at, mate)

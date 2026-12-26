@@ -4,7 +4,7 @@ var c := {}
 var t := 0.0
 var shown := 0.0
 var tip := ""
-const TIPS := ["Cool the weapon by hand and press again in the golden part: it is cold at once.", "A blade fighter sends bolts back while blocking.", "Block in the very last moment to parry.", "Battle points buy heroes, tanks and starfighters.", "You can begin next to a friend of your squad.", "Roll away when a grenade lands near you.", "The weak side of a tank is its patience: use grenades.", "Hold the jump key to fly with a jetpack.", "Press %s for first person and third person.", "Three posts against two already win the war, slowly.", "Bombers break a flagship fastest. First the two shield generators."]
+const TIPS := ["Cool the weapon by hand and press again in the golden part: it is cold at once.", "A blade fighter sends bolts back while blocking.", "Block in the very last moment to parry.", "Valour points buy champions, tanks and star flyers.", "You can begin next to a friend of your squad.", "Roll away when a grenade lands near you.", "The weak side of a tank is its patience: use grenades.", "Hold the jump key to fly with a wing pack.", "Press %s for first person and third person.", "Three posts against two already win the war, slowly.", "Hailstones break a flagship fastest. First the two shield generators."]
 func setup(x: Dictionary) -> void:
 	c = x
 	tip = TIPS.pick_random()

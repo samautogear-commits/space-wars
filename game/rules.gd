@@ -85,12 +85,12 @@ func _tell() -> void:
 			if ship:
 				txt[att] = ["Destroy the two generators", "Hold the reactor deck"][stage]
 				txt[1 - att] = ["Protect the two generators", "Keep them off the reactor deck"][stage]
-			else: txt = ["Take and hold the command posts", "Take and hold the command posts"]
+			else: txt = ["Take and hold the strong points", "Take and hold the strong points"]
 		"assault":
 			txt[att] = ["Take the outer post", "Destroy the two generators", "Take the main base"][stage]
 			txt[1 - att] = ["Hold the outer post", "Protect the two generators", "Hold the main base"][stage]
 		"tdm": txt = ["Defeat enemy soldiers", "Defeat enemy soldiers"]
-		"showdown": txt = ["Defeat the villains", "Defeat the heroes"]
+		"showdown": txt = ["Defeat the rivals", "Defeat the champions"]
 		"hold": txt = ["Take zone %s and keep it" % LET[zone], "Take zone %s and keep it" % LET[zone]]
 		"coop": txt = ["Hold the zone. Wave %d of 8" % wave, ""]
 		"stars": txt = ["Break the shield, then the enemy flagship", "Break the shield, then the enemy flagship"]
@@ -430,10 +430,10 @@ func fly(m: Soldier, kind: String, fresh := true) -> Vehicle:  # into the cockpi
 func deploy(m: Soldier, what: String, at: int, mate: Soldier = null) -> String:
 	if not m.dead or b.over_t > 0: return "Wait"
 	if m.wait_t > 0: return "Ready in %d" % ceili(m.wait_t)
-	if lives[m.side] == 0: return "No reinforcements left"
+	if lives[m.side] == 0: return "No fresh soldiers left"
 	var c := cost(m, what)
 	if c < 0: return "Not in this mode"
-	if m.bp < c: return "Not enough battle points"
+	if m.bp < c: return "Not enough valour points"
 	if Data.HEROES.has(what):
 		if Data.HEROES[what].side != m.side: return "Fights for the other side"
 		if b.men.any(func(o: Soldier) -> bool: return o.hero == what and not o.dead): return "Already in the battle"

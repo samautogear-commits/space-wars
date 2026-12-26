@@ -181,7 +181,7 @@ func home() -> void:
 	gap.custom_minimum_size.y = 24
 	v.add_child(gap)
 	var first: Button
-	for q: Array in [["Instant action", play], ["Campaign", camp], ["Cooperative mission", coop], ["Multiplayer", multi], ["Fighters and gear", gear], ["Your progress", deeds], ["Settings", opts], ["Leave the game", func() -> void: G.main.leave()]]:
+	for q: Array in [["Quick battle", play], ["Campaign", camp], ["Stand together", coop], ["Multiplayer", multi], ["Fighters and gear", gear], ["Your progress", deeds], ["Settings", opts], ["Leave the game", func() -> void: G.main.leave()]]:
 		var f: Callable = q[1]
 		var b := Ui.btn(q[0], func() -> void: open_(f, home) if q[0] != "Leave the game" else f.call(), 25, 400)
 		if q[0] == "Multiplayer": b.icon = Ui.sign_("people")
@@ -197,7 +197,7 @@ func _choice(v: Container, l: Array, cur: Variant, f: Callable, w := 0.0, s := 1
 		b.set_pressed_no_signal(q[0] == cur)
 		v.add_child(b)
 func play() -> void:
-	var v := sheet("Instant action", "You and an army of computer fighters. No internet needed.")
+	var v := sheet("Quick battle", "You and an army of computer fighters. No internet needed.")
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 26)
 	v.add_child(h)
@@ -245,7 +245,7 @@ func play() -> void:
 	c.add_child(Ui.lab("Difficulty", 16, Ui.GOLD, true))
 	s = HBoxContainer.new()
 	c.add_child(s)
-	_choice(s, [[0, "Recruit"], [1, "Soldier"], [2, "Veteran"], [3, "Legend"]], G.cfg.diff, func(k: int) -> void:
+	_choice(s, [[0, "Recruit"], [1, "Soldier"], [2, "Old hand"], [3, "Legend"]], G.cfg.diff, func(k: int) -> void:
 		G.cfg.diff = k
 		G.save_all()
 		play())
@@ -254,7 +254,7 @@ func play() -> void:
 	c.add_child(go)
 	if not G.testing(): go.grab_focus()
 func camp() -> void:
-	var v := sheet("Campaign", "The Black Sun")
+	var v := sheet("Campaign", "The Midnight Sun")
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 14)
@@ -269,7 +269,7 @@ func camp() -> void:
 		b.disabled = not on
 		g.add_child(b)
 func coop() -> void:
-	var v := sheet("Cooperative mission", "Eight waves. Alone with three computer friends, or with people over the net.")
+	var v := sheet("Stand together", "Eight waves. Alone with three computer friends, or with people over the net.")
 	_choice(v, Data.MODES.coop.maps.map(func(k: String) -> Array: return [k, "%s   %s" % [Data.MAPS[k].n, Data.MAPS[k].t]]), "", func(k: String) -> void: G.main.battle({"mode": "coop", "map": k, "side": 0, "size": 4}), 560, 22)
 func multi() -> void:
 	var v := sheet("Multiplayer", "Join somebody, or let others join you.")
@@ -378,7 +378,7 @@ func gear() -> void:
 	var l := VBoxContainer.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(l)
-	for q: Array in [["Troopers", Data.CLASSES], ["Heroes and villains", Data.HEROES], ["Vehicles", Data.VEH]]:
+	for q: Array in [["Soldiers", Data.CLASSES], ["Champions and rivals", Data.HEROES], ["Vehicles", Data.VEH]]:
 		l.add_child(Ui.lab(q[0], 17, Ui.GOLD, true))
 		for k: String in q[1]: l.add_child(Ui.btn(q[1][k].n, func() -> void:
 			who = k
@@ -467,7 +467,7 @@ func _gear() -> void:
 			p.show_percentage = false
 			p.custom_minimum_size.y = 10
 			info.add_child(p)
-		_say("Costs %d battle points" % d.cost, 17, Ui.GOLD)
+		_say("Costs %d valour points" % d.cost, 17, Ui.GOLD)
 func _cards(ld: Dictionary, lv: int, save: Callable) -> void:
 	_say("Upgrade cards (three at most)", 18, Ui.GOLD)
 	var cs: Array = ld.get("cards", [])
@@ -495,7 +495,7 @@ func deeds() -> void:
 	p.show_percentage = false
 	p.custom_minimum_size = Vector2(600, 12)
 	v.add_child(p)
-	v.add_child(Ui.lab("Battles %d     Won %d     Enemies %d     Head shots %d     Heroes %d     Vehicles %d     Posts %d     Bolts sent back %d     Best row %d" % [G.prog.played, G.prog.wins, G.prog.kills, G.prog.heads, G.prog.hkills, G.prog.vkills, G.prog.posts, G.prog.deflect, G.prog.best], 17, Color(0.85, 0.93, 1)))
+	v.add_child(Ui.lab("Battles %d     Won %d     Enemies %d     Head shots %d     Champions %d     Vehicles %d     Posts %d     Bolts sent back %d     Best row %d" % [G.prog.played, G.prog.wins, G.prog.kills, G.prog.heads, G.prog.hkills, G.prog.vkills, G.prog.posts, G.prog.deflect, G.prog.best], 17, Color(0.85, 0.93, 1)))
 	v.add_child(Ui.lab("Achievements   %d of %d" % [G.prog.ach.size(), Data.ACH.size()], 22, Ui.GOLD, true))
 	var g := GridContainer.new()
 	g.columns = 3
